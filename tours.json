@@ -638,5 +638,36 @@
     "lon": -0.131,
     "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/London_Chinatown_Gate_2024.jpg?width=700",
     "url": "https://fly98.github.io/FlyTour/westend/index.html"
+  },
+  {
+    "slug": "eastend",
+    "country": "Regno Unito",
+    "city": "Londra",
+    "audience": "personal",
+    "title": {
+      "it": "East End",
+      "en": "East End",
+      "es": "East End",
+      "fr": "East End",
+      "de": "East End",
+      "pt": "East End",
+      "zh": "East End"
+    },
+    "desc": {
+      "it": "Whitechapel, Spitalfields, Brick Lane e Columbia Road: campane del Big Ben, tessitori ugonotti, murales e il primo quartiere di case popolari.",
+      "en": "Whitechapel, Spitalfields, Brick Lane e Columbia Road: campane del Big Ben, tessitori ugonotti, murales e il primo quartiere di case popolari.",
+      "es": "Whitechapel, Spitalfields, Brick Lane e Columbia Road: campane del Big Ben, tessitori ugonotti, murales e il primo quartiere di case popolari.",
+      "fr": "Whitechapel, Spitalfields, Brick Lane e Columbia Road: campane del Big Ben, tessitori ugonotti, murales e il primo quartiere di case popolari.",
+      "de": "Whitechapel, Spitalfields, Brick Lane e Columbia Road: campane del Big Ben, tessitori ugonotti, murales e il primo quartiere di case popolari.",
+      "pt": "Whitechapel, Spitalfields, Brick Lane e Columbia Road: campane del Big Ben, tessitori ugonotti, murales e il primo quartiere di case popolari.",
+      "zh": "Whitechapel, Spitalfields, Brick Lane e Columbia Road: campane del Big Ben, tessitori ugonotti, murales e il primo quartiere di case popolari."
+    },
+    "duration": "~3h (audio ~16 min)",
+    "distance": "3,2 km (lineare)",
+    "stops": 10,
+    "lat": 51.5215,
+    "lon": -0.072,
+    "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Brick_Lane_Mosque.JPG?width=700",
+    "url": "https://fly98.github.io/FlyTour/eastend/index.html"
   }
 ]

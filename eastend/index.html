@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FlyTour">
+<meta name="theme-color" content="#2a2622">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png">
+<title>East End — Audioguida</title>
+<link href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="../index.html" class="back-link">← Tutti i percorsi</a>
+    <div class="eyebrow">Passeggiata narrata · ~3h · 3,2 km, lineare, a piedi</div>
+    <h1>East End</h1>
+    <p class="subtitle">Il primo rione di Roma: la Suburra, torri medievali, il Marchese del Grillo, i ragazzi di via Panisperna e chiese di milleseicento anni. Cammina, e ti racconto io.</p>
+  </header>
+
+  <div class="trail" id="trail"></div>
+
+  <div class="map-wrap"><div id="map"></div></div>
+
+  <div class="toggle-row">
+    <div class="toggle-label"><b>Riproduzione automatica</b><br>Parte da sola quando arrivi a una tappa</div>
+    <label class="switch">
+      <input type="checkbox" id="autoplayToggle" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="gps-status" id="gpsStatusRow" style="cursor:pointer;">
+    <div class="gps-dot" id="gpsDot"></div>
+    <span id="gpsText">Posizione non attiva — tocca "Attiva GPS" qui sotto</span>
+    <button class="reset-link" id="resetBtn">Ricomincia il giro</button>
+  </div>
+
+  <div id="gpsDebug" style="display:none; font-size:11px; opacity:0.6; padding:4px 20px 0; font-family:monospace; line-height:1.5;"></div>
+
+  <div class="stops" id="stops"></div>
+
+  <footer>Genera audio con Google Cloud TTS · fatto per camminarci sopra</footer>
+</div>
+
+<div class="arrival-overlay" id="arrivalOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Sei arrivato</div>
+    <div class="arrival-title" id="arrivalTitle">—</div>
+    <div class="arrival-actions">
+      <button class="btn btn-ghost" id="laterBtn">Più tardi</button>
+      <button class="btn btn-primary" id="playNowBtn">▶ Riproduci</button>
+    </div>
+  </div>
+</div>
+
+<div class="text-modal-overlay" id="textModalOverlay">
+  <div class="text-modal">
+    <div class="text-modal-header">
+      <div class="text-modal-title" id="textModalTitle">—</div>
+      <button class="text-modal-close" id="textModalClose">✕</button>
+    </div>
+    <div class="text-modal-body" id="textModalBody"></div>
+    <div class="yt-links" id="ytLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="ytLinksList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="arrival-overlay" id="endOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Tappa completata</div>
+    <div class="arrival-title" id="endTitle">—</div>
+    <div class="yt-links" id="endYtLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="endYtLinksList"></div>
+    </div>
+    <div class="arrival-actions" style="margin-top:16px;">
+      <button class="btn btn-primary" id="endCloseBtn">Continua a camminare</button>
+    </div>
+  </div>
+</div>
+
+<div class="player" id="player">
+  <div class="photo-panel" id="photoPanel">
+    <img id="photoImg" src="" alt="">
+    <button class="player-close" id="playerCloseBtn">✕</button>
+    <div class="photo-caption" id="photoCaption"></div>
+  </div>
+  <div class="player-top">
+    <div class="player-name" id="playerName">—</div>
+  </div>
+  <div class="seek-row">
+    <span class="time-label" id="timeElapsed">0:00</span>
+    <input type="range" class="seek" id="seekBar" min="0" max="100" value="0" step="0.1">
+    <span class="time-label right" id="timeRemaining">-0:00</span>
+  </div>
+  <div class="transport">
+    <button class="skip-btn" id="backBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 19l-7-7 7-7M4 12h13a4 4 0 000-8"/></svg>
+      <span>15s</span>
+    </button>
+    <button class="play-btn" id="playPauseBtn" style="width:52px;height:52px;">
+      <svg viewBox="0 0 24 24" fill="#241a12" style="width:20px;height:20px;"><path id="playIcon" d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="skip-btn" id="fwdBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 5l7 7-7 7M20 12H7a4 4 0 010-8"/></svg>
+      <span>15s</span>
+    </button>
+  </div>
+  <audio id="audioEl" style="display:none;"></audio>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<script>
+// ---- Dati tappe: East End, Londra (10 tappe, lineare, a piedi, solo italiano) ----
+
+const STOPS = [
+  {
+    id: 1, ready: true,
+    name: "Whitechapel Bell Foundry — dove nacque il Big Ben",
+    desc: "La fonderia di campane più antica d'Inghilterra, chiusa nel 2017",
+    lat: 51.5168, lon: -0.0669,
+    audio: "audio/tappa9.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Whitechapel_Bell_Foundry_-_geograph.org.uk_-_3271173.jpg?width=1024",
+        caption: "Whitechapel Road", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Buon pomeriggio, e benvenuti nell'East End. Questo è il giro di mercoledì: parte da Whitechapel, passa per la galleria d'arte, per Spitalfields e per Brick Lane, attraversa le vie dei tessitori ugonotti e il primo quartiere di case popolari del mondo, e arriva a Columbia Road. Sono circa tre chilometri, da fare con calma: se parti verso le due, sei a Columbia Road al calar della sera, quando si accendono le luci di Natale, ed è il momento migliore. Ricorda che oggi è mercoledì: il grande mercato di Brick Lane è la domenica, ma le strade, i locali e i murales ci sono sempre.<br><br>
+Il nostro primo punto è questo edificio modesto, al numero trentadue di Whitechapel Road, con una porta con intorno una grande sagoma di bronzo a forma di campana. È la sagoma del Big Ben: questa era la Whitechapel Bell Foundry, la fonderia di campane che ha fuso la campana più famosa di Londra.<br><br>
+La fonderia nasce nel millecinquecentosettanta, e fino alla chiusura, nel giugno del duemiladiciassette, fu la più antica azienda manifatturiera della Gran Bretagna: quasi quattrocentocinquant'anni di campane. Il palazzo in cui ti trovi risale al Seicento, ed era una locanda, la Artichoke; la fonderia vi si trasferì nel millesettecentotrentanove. Qui nacque, nel millesettecentocinquantadue, la campana che poi sarebbe diventata la Liberty Bell di Filadelfia, il simbolo dell'indipendenza americana.<br><br>
+E poi c'è il Big Ben. La grande campana del Palazzo di Westminster fu fusa qui nel milleottocentocinquantotto, ed è la campana più grande mai fusa in questa fonderia: pesa tredici tonnellate e mezzo. Suonò per la prima volta il trentuno maggio del milleottocentocinquantanove, ma si incrinò quasi subito perché si era usato un martello troppo pesante. Fu ruotata e risistemata, e la crepa e la riparazione le danno il suo suono particolare. Hai già sentito parlare del Big Ben, se hai fatto il giro di Westminster: ecco da dove viene. Qui furono fuse anche campane per la cattedrale di St Paul e per l'abbazia di Westminster.<br><br>
+La fonderia chiuse il dodici giugno del duemiladiciassette, dopo quasi cinquecento anni di storia, e l'ultima campana fusa fu donata al Museum of London. Oggi, come vedi, la porta è chiusa, ma la sagoma resta. Ora cammina verso ovest lungo Whitechapel Road e Whitechapel High Street: dopo circa trecentocinquanta metri trovi una facciata decorata, che non somiglia a nessun'altra della strada.`,
+    deepen: [
+      { type: "link", title: "Whitechapel Bell Foundry — Wikipedia", url: "https://en.wikipedia.org/wiki/Whitechapel_Bell_Foundry" }
+    ]
+  },
+  {
+    id: 2, ready: true,
+    name: "Whitechapel Gallery — Guernica e gli stivali",
+    desc: "L'arte per la gente dell'East End, dal 1901",
+    lat: 51.5162, lon: -0.0703,
+    audio: "audio/tappa10.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Whitechapel_Gallery_2020_(3)_-_Copy.jpg?width=1024",
+        caption: "La Whitechapel Gallery", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Questa facciata con le linee curve, quasi Art Nouveau, è la Whitechapel Gallery, accanto alla stazione di Aldgate East. È un edificio del millenovecentouno, disegnato da Charles Harrison Townsend, uno dei più originali architetti Arts and Crafts d'Inghilterra, ed è stata una delle prime gallerie pubbliche a Londra dedicate a mostre temporanee.<br><br>
+L'idea fu di due riformatori sociali, il canonico Samuel Barnett e sua moglie Henrietta, che volevano portare nell'East End, uno dei quartieri più poveri di Londra, quella che chiamavano la migliore arte del mondo, per la gente dell'East End. La prima istruzione all'architetto fu: niente gradini, perché l'arte doveva essere accessibile direttamente dalla strada. La prima mostra, nel millenovecentouno, attirò duecentosessantamila visitatori, e i primi anni portarono a Whitechapel arte cinese, giapponese e indiana.<br><br>
+La storia più bella è quella del millenovecentotrentanove: qui fu esposto Guernica di Picasso, nella sua unica visita in Gran Bretagna, in una mostra contro la guerra civile spagnola. Su richiesta di Picasso, gli abitanti del quartiere lasciarono sotto il quadro i loro stivali, che furono spediti ai combattenti in Spagna. Più tardi la galleria presentò per la prima volta a Londra Jackson Pollock, nel millenovecentocinquantotto, Mark Rothko nel sessantuno, David Hockney nel settanta, e Frida Kahlo nel millenovecentottantadue.<br><br>
+Il giro prosegue verso nord, a Spitalfields. Se la galleria è aperta, un'occhiata all'atrio è gratuita.`,
+    deepen: [
+      { type: "link", title: "Whitechapel Gallery — Wikipedia", url: "https://en.wikipedia.org/wiki/Whitechapel_Gallery" }
+    ]
+  },
+  {
+    id: 3, ready: true,
+    name: "Old Spitalfields Market — il mercato della seta e della frutta",
+    desc: "Dal 1638 un mercato, tra seta, frutta e verdura",
+    lat: 51.5196, lon: -0.0753,
+    audio: "audio/tappa1.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Old_Spitalfields_Market_Panorama,_London,_UK_-_Diliff.jpg?width=1024",
+        caption: "Old Spitalfields Market", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Da Whitechapel Gallery cammina verso nord-ovest, per circa settecento metri, fino a una grande tettoia di ferro e vetro: Old Spitalfields Market.<br><br>
+Siamo sotto la grande tettoia di Old Spitalfields Market. Il mercato fu autorizzato a vendere prodotti già nel milleseicentotrentotto, ed è quindi quasi quattrocento anni di storia. Col tempo diventò uno dei principali mercati ortofrutticoli di Londra, insieme a Covent Garden, e il mercato all'ingrosso è rimasto qui fino alla fine del Novecento. Oggi sotto la tettoia c'è un mercato di botteghe, cibo e artigianato, e il quartiere intorno è diventato uno dei più vivaci di Londra.<br><br>
+Ma per capire Spitalfields bisogna parlare dei tessitori. Fu la fama del mercato ad attirare qui gli ugonotti, i protestanti francesi in fuga dalle persecuzioni, che portarono la loro arte di tessere la seta: la Spitalfields silk divenne una merce ricercata in tutto il mondo. Nell'Ottocento, intorno al mercato, funzionavano migliaia di telai da seta, soprattutto in Fournier Street, Princelet Street e Wilkes Street. Ora cammineremo proprio in quelle strade: la prima è a due passi.`,
+    deepen: [
+      { type: "link", title: "Spitalfields Market — Wikipedia", url: "https://en.wikipedia.org/wiki/Spitalfields_Market" }
+    ]
+  },
+  {
+    id: 4, ready: true,
+    name: "Christ Church Spitalfields — il capolavoro di Hawksmoor",
+    desc: "Una chiesa barocca costruita per impressionare gli ugonotti",
+    lat: 51.5191, lon: -0.0742,
+    audio: "audio/tappa2.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Christ_Church_Spitalfields_2020.jpg?width=1024",
+        caption: "Christ Church Spitalfields", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Esci dal mercato verso est, e davanti a te si alza una chiesa enorme, bianca e severa, con un portico a colonne e una guglia altissima. È Christ Church, di Nicholas Hawksmoor, un allievo di Christopher Wren, e viene considerata una delle più belle chiese barocche inglesi.<br><br>
+La storia ha un sapore politico. La chiesa fu costruita sotto la regina Anna, tra il millesettecentoquattordici e il millesettecentoventinove, per mostrare la forza della Chiesa d'Inghilterra davanti agli ugonotti e agli altri dissenzienti, che qui avevano costruito una decina di cappelle. Fu consacrata nel luglio del millesettecentoventinove, e proprio allora Spitalfields diventò una parrocchia indipendente. La guglia è alta circa sessantotto metri, duecentoventicinque piedi, e per anni è stata il punto di riferimento della zona.<br><br>
+Per molto tempo la chiesa fu trascurata: nel millenovecentosessanta era quasi in rovina, e le funzioni si tenevano nella sala parrocchiale, un ex edificio ugonotto. Oggi è restaurata. Accanto alla chiesa, all'angolo, c'è un pub, il Ten Bells, che un tempo, dicono, si chiamava Jack the Ripper: questo è uno dei quartieri legati ai delitti del Ripper, nel milleottocentoottantotto, e molti tour guidati partono da qui. Non ci fermiamo: la nostra storia, oggi, è un'altra.<br><br>
+E la zona, intorno, ebbe nell'Ottocento una fama sinistra. Dorset Street, qui vicino, era considerata una delle peggiori strade di Londra, e nel milleottocentottantotto vi fu uccisa Mary Jane Kelly, l'ultima vittima attribuita a Jack the Ripper. Non cerchiamo altro: oggi il quartiere è sicuro e pieno di vita, ma quella storia spiega perché le guide turistiche locali la raccontano ancora.`,
+    deepen: [
+      { type: "link", title: "Christ Church, Spitalfields — Wikipedia", url: "https://en.wikipedia.org/wiki/Christ_Church,_Spitalfields" }
+    ]
+  },
+  {
+    id: 5, ready: true,
+    name: "Fournier Street — le case dei tessitori",
+    desc: "Le finestre in alto per far entrare la luce sui telai",
+    lat: 51.5195, lon: -0.0731,
+    audio: "audio/tappa3.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/5_to_13_Fournier_Street,_Spitalfields_(01).jpg?width=1024",
+        caption: "Fournier Street", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Prendi Fournier Street, la strada che parte proprio dal fianco della chiesa e arriva a Brick Lane. Guarda gli edifici: sono case georgiane di mattoni, con grandi finestre agli ultimi piani, molto più larghe del normale. Sono le finestre delle mansarde dei tessitori: servivano a far entrare più luce possibile, perché lì, in alto, c'erano i telai.<br><br>
+La strada si chiamava Church Street, e il nome attuale viene da George Fournier, un membro di una famiglia di rifugiati ugonotti. Le case furono costruite meglio di quelle del resto del quartiere, e acquistate o affittate dai maestri tessitori e dai commercianti di seta. Con il declino della seta nell'Ottocento arrivò la miseria, ma le case sono rimaste, e oggi sono tra gli esempi più belli di architettura georgiana di Londra.`,
+    deepen: [
+      { type: "link", title: "Fournier Street — Wikipedia", url: "https://en.wikipedia.org/wiki/Fournier_Street" }
+    ]
+  },
+  {
+    id: 6, ready: true,
+    name: "Brick Lane Mosque — chiesa, sinagoga, moschea",
+    desc: "Un solo edificio, quattro comunità in due secoli e mezzo",
+    lat: 51.5197, lon: -0.072,
+    audio: "audio/tappa4.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Brick_Lane_Mosque.JPG?width=1024",
+        caption: "La moschea di Brick Lane", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Fournier Street finisce a un incrocio con Brick Lane, e sull'angolo c'è un edificio con un minareto. È la Jamme Masjid, la Grande Moschea di Londra, e racconta in un solo edificio la storia di tutte le ondate di immigrazione dell'East End.<br><br>
+Fu costruita nel millesettecentoquarantatré come cappella ugonotta, la Neuve Eglise. Poi diventò una chiesa metodista. Alla fine dell'Ottocento, quando qui arrivarono gli ebrei in fuga dalla Russia e dall'Europa centrale, fu trasformata nella Grande Sinagoga di Spitalfields. E nel millenovecentosettantasei, quando gli ebrei si erano trasferiti nel nord di Londra e al loro posto erano arrivati i bengalesi, diventò una moschea. È tutelata come edificio storico, Grade Two star.<br><br>
+Per questo Brick Lane ha le curry house, ma anche un forno ebraico di beigel, come vedremo. Il nome della via viene dai mattoni: nei secoli passati qui c'erano fornaci che li producevano, e la strada si chiamava prima Whitechapel Lane, e attraversava dei campi. Ora risali verso nord: ti aspettano circa trecento metri, tra murales e negozi.<br><br>
+Un dettaglio sul nome Brick Lane. Fino a pochi secoli fa questa era una strada di campagna, la Whitechapel Lane, che attraversava i campi fuori dalla città. Il fabbisogno di mattoni per la Londra che cresceva, dopo il Grande Incendio, portò qui fornaci e fabbricanti, e il nome cambiò. Intorno al millesettecentoquarantasei la via era già tutta costruita; nel millesettecentosettantotto fu allargata e migliorata, e prese l'aspetto che ha ancora oggi.`,
+    deepen: [
+      { type: "link", title: "Brick Lane Mosque — Wikipedia", url: "https://en.wikipedia.org/wiki/Brick_Lane_Mosque" }
+    ]
+  },
+  {
+    id: 7, ready: true,
+    name: "Old Truman Brewery — la birreria e i murales",
+    desc: "Dalla seconda birreria d'Inghilterra a cuore creativo di Shoreditch",
+    lat: 51.5222, lon: -0.0718,
+    audio: "audio/tappa5.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/View_of_the_Truman_Brewery_from_Brick_Lane_-_geograph.org.uk_-_4871656.jpg?width=1024",
+        caption: "La Old Truman Brewery", credit: "Wikimedia Commons" }
+    ],
+    fullText: `A metà di Brick Lane, sul lato destro, c'è un grande complesso di mattoni con una ciminiera in cui il nome Truman è dipinto in bianco: è la Old Truman Brewery, una vecchia fabbrica di birra. La birreria esisteva già nei primi anni del Settecento, e a un certo punto fu una delle più grandi della Gran Bretagna, con più di mille dipendenti. Chiuse nel millenovecentottantotto.<br><br>
+Oggi i suoi edifici, che occupano circa undici acri, ospitano duecentocinquanta attività tra negozi, locali, gallerie e uffici. Dentro ci sono i mercati coperti, l'Upmarket e il Backyard Market, che funzionano soprattutto la domenica: oggi, mercoledì, troverai più che altro locali e botteghe. Quello che c'è sempre, invece, sono i murales: Brick Lane è famosa in tutto il mondo per la sua street art, con artisti come Stik, ROA, D*Face, Ben Eine, e anche Banksy ha lasciato qui qualcosa. Guarda i muri di ogni vicolo.<br><br>
+Per chi ama i dettagli: la birreria si chiamava Black Eagle Brewery, ed era la seconda più grande birreria della Gran Bretagna, con più di mille dipendenti. Dopo la chiusura, nel millenovecentottantotto, gli edifici hanno rischiato di essere demoliti; invece sono diventati il motore della trasformazione di tutta Shoreditch. La ciminiera con la scritta Truman è rimasta, ed è il simbolo di questa zona.`,
+    deepen: [
+      { type: "link", title: "Old Truman Brewery — Wikipedia", url: "https://en.wikipedia.org/wiki/Old_Truman_Brewery" }
+    ]
+  },
+  {
+    id: 8, ready: true,
+    name: "Beigel Bake — il forno che non dorme mai",
+    desc: "Aperto ventiquattr'ore su ventiquattro dal millenovecentosettantaquattro",
+    lat: 51.5246, lon: -0.0719,
+    audio: "audio/tappa6.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Beigel_Bake_-_22478599023.jpg?width=1024",
+        caption: "Beigel Bake", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ancora circa cinquecento metri e arrivi all'estremità nord di Brick Lane, dove c'è un negozio con la fila: è Beigel Bake, al numero centocinquantanove. Se hai fame, è l'ora giusta: il bagel, qui si scrive beigel, alla salt beef, il manzo salato con senape, è un classico londinese, e costa poco.<br><br>
+Beigel Bake è stato fondato nel millenovecentosettantaquattro e dicono che produca circa settemila beigel al giorno. È aperto ventiquattro ore su ventiquattro, ed è il ricordo vivo della vecchia comunità ebraica del quartiere, a due passi dai ristoranti bengalesi. Poco lontano c'è un rivale, Beigel Shop, e i londinesi litigano su quale sia il migliore. Mangiane uno mentre cammini: ti serve per il resto del giro.`,
+    deepen: [
+      { type: "link", title: "Brick Lane Beigel Bake — Wikipedia", url: "https://en.wikipedia.org/wiki/Brick_Lane_Beigel_Bake" }
+    ]
+  },
+  {
+    id: 9, ready: true,
+    name: "Arnold Circus — le prime case popolari del mondo",
+    desc: "La Boundary Estate costruita sopra uno slum",
+    lat: 51.5262, lon: -0.0768,
+    audio: "audio/tappa7.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Boundary_Estate_Arnold_Circus_0769.JPG?width=1024",
+        caption: "Arnold Circus e la Boundary Estate", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ora una camminata di circa seicento metri verso ovest, in strade più tranquille, e arrivi a un luogo singolare: una piazzetta rotonda, Arnold Circus, con al centro un giardino rialzato e un gazebo, il bandstand, e intorno edifici di mattoni rossi a strisce con alte ciminiere. Qui siamo alla Boundary Estate, ed è un posto davvero importante.<br><br>
+Quando fu costruita era considerata la prima grande area di case popolari del mondo, un council estate: l'iniziativa del London County Council, il consiglio della contea di Londra, nato nel milleottocentoottantotto. Il terreno era occupato da uno dei peggiori slum di Londra, l'Old Nichol, un quartiere di circa cinque acri dominato da miseria e sporcizia. Con una legge del milleottocentonovanta, il consiglio ottenne il potere di demolire le baracche; l'intervento cominciò nel milleottocentonovantuno e la nuova area fu inaugurata nel millenovecento.<br><br>
+Un dettaglio che non si dimentica: il giardino rialzato al centro, con il gazebo, è costruito su un monticello fatto con le macerie dello slum demolito. Il nome Arnold Circus viene da Sir Arthur Arnold, che fu presidente del London County Council a metà degli anni novanta dell'Ottocento. Le case erano ben fatte, con un'architettura Arts and Crafts, ma c'è un lato amaro: gli affitti erano troppo alti per gli ex abitanti dello slum, che furono costretti a spostarsi in altri slum più a est. Le case andarono ai lavoratori specializzati, i cosiddetti deserving poor, i poveri meritevoli.<br><br>
+Siediti un momento attorno al gazebo: pochi posti a Londra danno così bene l'idea di quanto la città sia cambiata. Oggi i vecchi laboratori intorno sono caffè e botteghe di design. E ora, ultimo tratto: Columbia Road.<br><br>
+Guarda le facciate in mattoni rossi, con le strisce chiare e i balconi: ogni edificio ha il nome di un luogo o di un personaggio, e sono tutti ancora abitati. A guidare la campagna per ripulire il quartiere fu il parroco locale, il reverendo Arthur Osborne Jay, che raccontò al mondo le condizioni dell'Old Nichol e spinse il consiglio a intervenire.<br><br>
+Un'ultima cosa da notare: la domenica, i residenti passano da Arnold Circus con le piante appena comprate al vicino mercato dei fiori di Columbia Road. È un'immagine perfetta della Londra di oggi: le case popolari del Novecento che si incontrano con le botteghe di design.`,
+    deepen: [
+      { type: "link", title: "Boundary Estate — Wikipedia", url: "https://en.wikipedia.org/wiki/Boundary_Estate" }
+    ]
+  },
+  {
+    id: 10, ready: true,
+    name: "Columbia Road — i fiori e le luci di Natale",
+    desc: "La via del mercato dei fiori della domenica, e un mercoledì di Natale",
+    lat: 51.529, lon: -0.0697,
+    audio: "audio/tappa8.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Columbia_Road_on_a_weekday_morning_1.jpg?width=1024",
+        caption: "Columbia Road", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Eccoci in Columbia Road, dopo circa cinquecento metri da Arnold Circus. È una via stretta e fotogenica, fiancheggiata da case vittoriane, con negozietti di design, gallerie, caffè e botteghe d'antiquariato. Di solito, qui il grande evento è il mercato dei fiori della domenica mattina, uno dei più famosi di Londra, quando la via si riempie di bancarelle di fiori e piante.<br><br>
+Oggi, però, è mercoledì, e dovrebbe esserci il Columbia Road Christmas Wednesday: la via si illumina con le luci, i negozi restano aperti fino a tardi, e c'è un'atmosfera da mercatino natalizio. È il posto giusto per finire il pomeriggio: un vin brulé, una cioccolata calda, una passeggiata sotto le luci. Verifica gli orari prima: sono eventi che possono cambiare.<br><br>
+Un po' di storia, per l'ultimo tratto. Nell'Ottocento, in fondo alla via c'era un enorme mercato gotico coperto, la Columbia Market, voluto dalla filantropa Angela Burdett-Coutts per dare ai poveri del quartiere cibo a buon prezzo. Fu demolito nel secolo scorso, ma la via ha conservato il suo carattere. Per il ritorno, la stazione di Hoxton, dell'Overground, è a pochi minuti a piedi, oppure puoi tornare verso Shoreditch High Street. Buona serata, e grazie per aver ascoltato.<br><br>
+Ancora un dettaglio sul quartiere. Columbia Road passa tra Bethnal Green, Hoxton e Shoreditch, e prende un po' di carattere da ciascuna di queste zone: i negozi creativi e vintage di Shoreditch, la storia operaia di Bethnal Green. Il mercato dei fiori è il grande richiamo, ma tutto l'anno ci sono gallerie, antiquari, caffè e pub. Entra in una delle botteghe: è un buon modo per riscaldarsi, perché il freddo di dicembre si sente.`,
+    deepen: [
+      { type: "link", title: "Columbia Road Flower Market — Wikipedia", url: "https://en.wikipedia.org/wiki/Columbia_Road" }
+    ]
+  }
+];
+
+// Percorso pedonale reale (OpenStreetMap, a piedi) — [lat, lon]
+const ROUTE_COORDS = [[51.516837, -0.066668], [51.516891, -0.06669], [51.516992, -0.066721], [51.517085, -0.066799], [51.517187, -0.066868], [51.517171, -0.066914], [51.517164, -0.066941], [51.517085, -0.067204], [51.517019, -0.067355], [51.516976, -0.067438], [51.516884, -0.067656], [51.516643, -0.06823], [51.516632, -0.068256], [51.516617, -0.068288], [51.516606, -0.068315], [51.516447, -0.068666], [51.516309, -0.068967], [51.516209, -0.069172], [51.516179, -0.069224], [51.516151, -0.069268], [51.516135, -0.069288], [51.5161, -0.069343], [51.516095, -0.069352], [51.516076, -0.069394], [51.516057, -0.069437], [51.516057, -0.069454], [51.516058, -0.069515], [51.515977, -0.06969], [51.515985, -0.069701], [51.516009, -0.069731], [51.516021, -0.069747], [51.51603, -0.069757], [51.516057, -0.069791], [51.516089, -0.069831], [51.516101, -0.069845], [51.516032, -0.07001], [51.515939, -0.070296], [51.515926, -0.07033], [51.515898, -0.070406], [51.515924, -0.070427], [51.516008, -0.0705], [51.51611, -0.070584], [51.516008, -0.0705], [51.515924, -0.070427], [51.515898, -0.070406], [51.515866, -0.070493], [51.515785, -0.070683], [51.515775, -0.070705], [51.51564, -0.071061], [51.515631, -0.071091], [51.515623, -0.071115], [51.515622, -0.071153], [51.515568, -0.071328], [51.515525, -0.071468], [51.515491, -0.071537], [51.515443, -0.071672], [51.515436, -0.071698], [51.515432, -0.07173], [51.515434, -0.071761], [51.515442, -0.071778], [51.515472, -0.071831], [51.515909, -0.072247], [51.516153, -0.072444], [51.516174, -0.07246], [51.516191, -0.072472], [51.516494, -0.07272], [51.516616, -0.072824], [51.516645, -0.072847], [51.516878, -0.073044], [51.516929, -0.073087], [51.516943, -0.073071], [51.516951, -0.073081], [51.516985, -0.073107], [51.517018, -0.073131], [51.517028, -0.073167], [51.517491, -0.073548], [51.517513, -0.07357], [51.517543, -0.073598], [51.517558, -0.073611], [51.517939, -0.073921], [51.517955, -0.073935], [51.517971, -0.07395], [51.518092, -0.07405], [51.51831, -0.074225], [51.518332, -0.074221], [51.518361, -0.07424], [51.518386, -0.074256], [51.518402, -0.074269], [51.518417, -0.074283], [51.518453, -0.074285], [51.518443, -0.074336], [51.518436, -0.074369], [51.518428, -0.074404], [51.518423, -0.074424], [51.518417, -0.074457], [51.51841, -0.074489], [51.518402, -0.074529], [51.518485, -0.074592], [51.519039, -0.074614], [51.519056, -0.074641], [51.519072, -0.074633], [51.519115, -0.074634], [51.519146, -0.074635], [51.519174, -0.074616], [51.519185, -0.074615], [51.519318, -0.07461], [51.519319, -0.074661], [51.519327, -0.074872], [51.519343, -0.075381], [51.519524, -0.075358], [51.519614, -0.075347], [51.519612, -0.075299], [51.519614, -0.075347], [51.519524, -0.075358], [51.519343, -0.075381], [51.519327, -0.074872], [51.519319, -0.074661], [51.519318, -0.07461], [51.519364, -0.074607], [51.519363, -0.074567], [51.519362, -0.074494], [51.51936, -0.074422], [51.51936, -0.074387], [51.519326, -0.074387], [51.519303, -0.074357], [51.519296, -0.074349], [51.519259, -0.074347], [51.519212, -0.074346], [51.519185, -0.074341], [51.519092, -0.074325], [51.519185, -0.074341], [51.519212, -0.074346], [51.519259, -0.074347], [51.51926, -0.074277], [51.519274, -0.073496], [51.519526, -0.073447], [51.519563, -0.07344], [51.519781, -0.073409], [51.519772, -0.071999], [51.519771, -0.07183], [51.520288, -0.071871], [51.520752, -0.07186], [51.520944, -0.071836], [51.520959, -0.071834], [51.521196, -0.071805], [51.521291, -0.071793], [51.521306, -0.071791], [51.521308, -0.071828], [51.52131, -0.071876], [51.521574, -0.071826], [51.521568, -0.07175], [51.521607, -0.071744], [51.52195, -0.071692], [51.522001, -0.071685], [51.522033, -0.071679], [51.522191, -0.071654], [51.522387, -0.071622], [51.522428, -0.071616], [51.522591, -0.071591], [51.522599, -0.07159], [51.522942, -0.07154], [51.523194, -0.071498], [51.523266, -0.071455], [51.523455, -0.071453], [51.523526, -0.071464], [51.52356, -0.07147], [51.523996, -0.071517], [51.524427, -0.0716], [51.524731, -0.071662], [51.524807, -0.07168], [51.524781, -0.07172], [51.524723, -0.071851], [51.524668, -0.071977], [51.524723, -0.071851], [51.524737, -0.071867], [51.524775, -0.071915], [51.524816, -0.071967], [51.524828, -0.071982], [51.524815, -0.072011], [51.524807, -0.07204], [51.524804, -0.072072], [51.52476, -0.072169], [51.52477, -0.072189], [51.524773, -0.072239], [51.524694, -0.072698], [51.524726, -0.07271], [51.524742, -0.072717], [51.524975, -0.072812], [51.525046, -0.072837], [51.525296, -0.072938], [51.525494, -0.073007], [51.525639, -0.073061], [51.525867, -0.073151], [51.525868, -0.073291], [51.525888, -0.073431], [51.525911, -0.073646], [51.525928, -0.073846], [51.525961, -0.074139], [51.525982, -0.074327], [51.525985, -0.074367], [51.525985, -0.074432], [51.525992, -0.07449], [51.526004, -0.074597], [51.526016, -0.074688], [51.526047, -0.074686], [51.526089, -0.074702], [51.526122, -0.074733], [51.526148, -0.074776], [51.526166, -0.074827], [51.526173, -0.074864], [51.526175, -0.074922], [51.526169, -0.074978], [51.526151, -0.075037], [51.526126, -0.075081], [51.526094, -0.075113], [51.526073, -0.075125], [51.526085, -0.075215], [51.526098, -0.075318], [51.526108, -0.075374], [51.526114, -0.075433], [51.526117, -0.075455], [51.526139, -0.075591], [51.526264, -0.07637], [51.526305, -0.076625], [51.526194, -0.076635], [51.526305, -0.076625], [51.52635, -0.07662], [51.526372, -0.07661], [51.526432, -0.076581], [51.526472, -0.076556], [51.526491, -0.076539], [51.526503, -0.076525], [51.526526, -0.076498], [51.526539, -0.07647], [51.526552, -0.076429], [51.526639, -0.076101], [51.52674, -0.07575], [51.526948, -0.075025], [51.526979, -0.07492], [51.526989, -0.074882], [51.526995, -0.074861], [51.527064, -0.074645], [51.527076, -0.074606], [51.527122, -0.074461], [51.527158, -0.074319], [51.527207, -0.074071], [51.527206, -0.074038], [51.527214, -0.073998], [51.527246, -0.073936], [51.527249, -0.073919], [51.527295, -0.073768], [51.527358, -0.07356], [51.527417, -0.073444], [51.527455, -0.073364], [51.527473, -0.073336], [51.527488, -0.073331], [51.527507, -0.073332], [51.527578, -0.073356], [51.527583, -0.073255], [51.527584, -0.07324], [51.527599, -0.073007], [51.527602, -0.072883], [51.527639, -0.072887], [51.527659, -0.07278], [51.527676, -0.072708], [51.527688, -0.072679], [51.52781, -0.072418], [51.527851, -0.072404], [51.527868, -0.072403], [51.527875, -0.072381], [51.527937, -0.072228], [51.527976, -0.072107], [51.528008, -0.071998], [51.528031, -0.071919], [51.528048, -0.071863], [51.528125, -0.071871], [51.528202, -0.071885], [51.528342, -0.071906], [51.528347, -0.071907], [51.528381, -0.071914], [51.528389, -0.071848], [51.528423, -0.071458], [51.528424, -0.071373], [51.528424, -0.071349], [51.528431, -0.071286], [51.528433, -0.071261], [51.528444, -0.071189], [51.52845, -0.071143], [51.528465, -0.071071], [51.528487, -0.070975], [51.528637, -0.070645], [51.528719, -0.070466], [51.528786, -0.070318], [51.528814, -0.070267], [51.528823, -0.070253], [51.528843, -0.070232], [51.528848, -0.070202], [51.52892, -0.070065], [51.528941, -0.070027], [51.529071, -0.069808]];
+</script>
+<script src="../shared/app.js"></script>
+</body>
+</html>
