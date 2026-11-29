@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FlyTour">
+<meta name="theme-color" content="#2a2622">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png">
+<title>Notting Hill — Audioguida</title>
+<link href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="../index.html" class="back-link">← Tutti i percorsi</a>
+    <div class="eyebrow">Passeggiata narrata · ~2h · 3,9 km, a piedi</div>
+    <h1>Notting Hill</h1>
+    <p class="subtitle">Da Portobello Road al Kyoto Garden di Holland Park: la soffitta di Orwell, il mercato, la porta blu del film, la storia del Carnival e un ippodromo finito male. Cammina, e ti racconto io.</p>
+  </header>
+
+  <div class="trail" id="trail"></div>
+
+  <div class="map-wrap"><div id="map"></div></div>
+
+  <div class="toggle-row">
+    <div class="toggle-label"><b>Riproduzione automatica</b><br>Parte da sola quando arrivi a una tappa</div>
+    <label class="switch">
+      <input type="checkbox" id="autoplayToggle" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="gps-status" id="gpsStatusRow" style="cursor:pointer;">
+    <div class="gps-dot" id="gpsDot"></div>
+    <span id="gpsText">Posizione non attiva — tocca "Attiva GPS" qui sotto</span>
+    <button class="reset-link" id="resetBtn">Ricomincia il giro</button>
+  </div>
+
+  <div id="gpsDebug" style="display:none; font-size:11px; opacity:0.6; padding:4px 20px 0; font-family:monospace; line-height:1.5;"></div>
+
+  <div class="stops" id="stops"></div>
+
+  <footer>Genera audio con Google Cloud TTS · fatto per camminarci sopra</footer>
+</div>
+
+<div class="arrival-overlay" id="arrivalOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Sei arrivato</div>
+    <div class="arrival-title" id="arrivalTitle">—</div>
+    <div class="arrival-actions">
+      <button class="btn btn-ghost" id="laterBtn">Più tardi</button>
+      <button class="btn btn-primary" id="playNowBtn">▶ Riproduci</button>
+    </div>
+  </div>
+</div>
+
+<div class="text-modal-overlay" id="textModalOverlay">
+  <div class="text-modal">
+    <div class="text-modal-header">
+      <div class="text-modal-title" id="textModalTitle">—</div>
+      <button class="text-modal-close" id="textModalClose">✕</button>
+    </div>
+    <div class="text-modal-body" id="textModalBody"></div>
+    <div class="yt-links" id="ytLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="ytLinksList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="arrival-overlay" id="endOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Tappa completata</div>
+    <div class="arrival-title" id="endTitle">—</div>
+    <div class="yt-links" id="endYtLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="endYtLinksList"></div>
+    </div>
+    <div class="arrival-actions" style="margin-top:16px;">
+      <button class="btn btn-primary" id="endCloseBtn">Continua a camminare</button>
+    </div>
+  </div>
+</div>
+
+<div class="player" id="player">
+  <div class="photo-panel" id="photoPanel">
+    <img id="photoImg" src="" alt="">
+    <button class="player-close" id="playerCloseBtn">✕</button>
+    <div class="photo-caption" id="photoCaption"></div>
+  </div>
+  <div class="player-top">
+    <div class="player-name" id="playerName">—</div>
+  </div>
+  <div class="seek-row">
+    <span class="time-label" id="timeElapsed">0:00</span>
+    <input type="range" class="seek" id="seekBar" min="0" max="100" value="0" step="0.1">
+    <span class="time-label right" id="timeRemaining">-0:00</span>
+  </div>
+  <div class="transport">
+    <button class="skip-btn" id="backBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 19l-7-7 7-7M4 12h13a4 4 0 000-8"/></svg>
+      <span>15s</span>
+    </button>
+    <button class="play-btn" id="playPauseBtn" style="width:52px;height:52px;">
+      <svg viewBox="0 0 24 24" fill="#241a12" style="width:20px;height:20px;"><path id="playIcon" d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="skip-btn" id="fwdBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 5l7 7-7 7M20 12H7a4 4 0 010-8"/></svg>
+      <span>15s</span>
+    </button>
+  </div>
+  <audio id="audioEl" style="display:none;"></audio>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<script>
+// ---- Dati tappe: Notting Hill, Londra (5 tappe principali + 5 intermezzi, a piedi, solo italiano) ----
+
+const STOPS = [
+  {
+    id: 1, ready: true,
+    name: "Portobello Road 22 — George Orwell e il nome della strada",
+    desc: "La soffitta gelata di Orwell e la fattoria che ha dato il nome alla via",
+    lat: 51.51132, lon: -0.19862,
+    audio: "audio/tappa1.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/George_Orwell_Portobello_Road_plaque.jpg?width=1024",
+        caption: "La targa per George Orwell al numero 22", credit: "Wikimedia Commons" },
+      { time: 40.31, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Portobello_Road,_Notting_Hill.jpg?width=1024",
+        caption: "Portobello Road oggi", credit: "Wikimedia Commons" },
+      { time: 64.62, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Admiral_Vernon's_taking_of_Porto_Bello,_1739_MET_DP-180-119.jpg?width=1024",
+        caption: "La presa di Porto Bello, 1739", credit: "Wikimedia Commons" },
+      { time: 96.68, url: "https://commons.wikimedia.org/wiki/Special:FilePath/RP_NOTTING_HILL_Portobello_Road_FINCH_SPIRITS_Cinema_Site_BEDWELL_London_W11_POSTCARD_1908_(50272725331).jpg?width=1024",
+        caption: "Portobello Road in una cartolina del 1908", credit: "Wikimedia Commons" },
+      { time: 121.18, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Portobello_Road,_Notting_Hill_-_geograph.org.uk_-_5188730.jpg?width=1024",
+        caption: "Portobello Road, verso nord", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Benvenuto a Notting Hill. Questa è una passeggiata di poco meno di quattro chilometri, da una strada famosa per un mercato fino a un giardino giapponese. Cominciamo dal numero ventidue di Portobello Road. Guarda sopra la porta: c'è una targa blu, non ufficiale. Qui ha vissuto George Orwell. Non era ancora Orwell, era un giovane che voleva fare lo scrittore e aveva preso una soffitta senza riscaldamento. Dicono che facesse così freddo che, prima di impugnare la penna, doveva scaldarsi le mani sopra una candela. Ci passò un inverno, poi se ne andò a Parigi. Un inverno solo, e una targa per sempre.<br><br>
+Il nome stesso del quartiere, Notting Hill, è un piccolo mistero: nessuno sa spiegare con certezza da dove venga. Il nome di questa strada invece lo conosciamo bene. Prima del millesettecentoquaranta si chiamava Green's Lane, ed era un sentiero di campagna che saliva dalle cave di ghiaia di Kensington, dove oggi c'è la stazione di Notting Hill Gate, fino a un villaggio che si chiama Kensal Green.<br><br>
+Poi arrivò una guerra lontana. Nel millesettecentotrentanove l'ammiraglio Edward Vernon conquistò agli spagnoli la città di Porto Bello, a Panama, con soltanto sei navi da guerra, e l'Inghilterra impazzì di entusiasmo. Una fattoria di quassù prese il nome dalla vittoria, Portobello Farm, e la strada si prese il nome dalla fattoria. Gli abitanti, però, non ci pensarono due volte: per loro era semplicemente the Lane, la strada, e la chiamarono così fino agli anni Sessanta del Novecento.<br><br>
+Nel milleottocentoottantadue un abitante la descriveva come una delle passeggiate di campagna più piacevoli di tutta Londra. Intanto la famiglia proprietaria dei terreni aveva cominciato a venderli per costruire case, e la fattoria resistette fino alla metà degli anni Sessanta dell'Ottocento. Di campi e animali non restò quasi nulla. Ecco com'era la strada nel millenovecentootto, in una cartolina d'epoca.<br><br>
+Adesso risali Portobello Road verso nord, circa quattrocentocinquanta metri. Ti fermo all'incrocio con Westbourne Grove, dove il mercato cambia faccia.`,
+    deepen: [
+      { type: "link", title: "Portobello Road — Wikipedia", url: "https://it.wikipedia.org/wiki/Portobello_Road" }
+    ]
+  },
+  {
+    id: 2, ready: true,
+    name: "Incrocio con Westbourne Grove — il mercato",
+    desc: "Dalle verdure ai banchi di antiquariato, passando per i caraibici",
+    lat: 51.5136, lon: -0.2029,
+    audio: "audio/tappa2.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Portobello_Road_Market_c_1968_-_geograph.org.uk_-_2436004.jpg?width=1024",
+        caption: "Il mercato negli anni Sessanta", credit: "Wikimedia Commons" },
+      { time: 37.39, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Portobello_Road_Market_Stall_2009-01-31.jpg?width=1024",
+        caption: "Un banco del mercato", credit: "Wikimedia Commons" },
+      { time: 62.53, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Portobello.market.london.arp.jpg?width=1024",
+        caption: "Portobello Road, il mercato", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Eccoci in mezzo al mercato. Pensa che nasce come un mercato per far la spesa. Nel milleottocentosettanta esiste già, e i banchi vendono quello che serve alle famiglie del quartiere: frutta, verdura, cose per la casa. Gli antiquari arrivano molto più tardi, dagli anni Quaranta del Novecento, e in pochi decenni cambiano il carattere della strada. Oggi i venditori sono circa mille, divisi in cinque settori: usato, moda, casalinghi, frutta e verdura e, naturalmente, gli antichi. Il sabato è l'unico giorno in cui sono aperti tutti e cinque insieme.<br><br>
+Il mercato ha anche cambiato gusto, perché è cambiata la gente. Negli anni Cinquanta e Sessanta molti caraibici, arrivati in Gran Bretagna rispondendo all'appello di un paese che cercava lavoratori, scelgono Notting Hill come casa. E sui banchi, accanto ai cavoli inglesi, cominciano a comparire ignami, patate dolci e banane verdi. Questo sapore tornerà tra poco in una storia molto più grande.<br><br>
+Continua verso nord per un centinaio di metri: al numero centoquarantadue ti aspetta il negozio più fotografato della strada.`,
+    deepen: [
+      { type: "link", title: "Portobello Market — Wikipedia", url: "https://en.wikipedia.org/wiki/Portobello_Road" }
+    ]
+  },
+  {
+    id: 3, ready: true,
+    name: "Portobello Road 142 — la libreria del film",
+    desc: "Il negozio di viaggi di William Thacker, che non c'è mai stato",
+    lat: 51.51467, lon: -0.20418,
+    audio: "audio/tappa3.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/The_Travel_Book_Shop_142_Portobello_Road.jpg?width=1024",
+        caption: "Il numero 142 di Portobello Road", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Numero centoquarantadue: è il negozio di libri di viaggio del film Notting Hill. Nella scena d'apertura William, cioè Hugh Grant, cammina nel mercato proprio da queste parti. C'è però una cosa che non torna: la Travel Book Company non è mai esistita qui. Per girare il film un negozio di antiquariato fu trasformato in libreria, e oggi, sorpresa, vende souvenir. L'insegna, tra l'altro, copia perfino il carattere del titolo del film.<br><br>
+La libreria vera, quella che ha ispirato la storia, è un'altra: la Notting Hill Bookshop, al numero tredici di Blenheim Crescent, a due passi da qui. Se ti piacciono i libri, ecco dove entrare. Ora pochi passi, circa cento metri, fino al cinema.`,
+    deepen: [
+      { type: "link", title: "Notting Hill (film) — Wikipedia", url: "https://it.wikipedia.org/wiki/Notting_Hill_(film)" }
+    ]
+  },
+  {
+    id: 4, ready: true,
+    name: "Electric Cinema — il cinema salvato dai vicini",
+    desc: "Uno dei primi edifici costruiti apposta per il cinema, in Gran Bretagna",
+    lat: 51.51552, lon: -0.20507,
+    audio: "audio/tappa4.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Electric_Cinema_Notting_Hill_2009.jpg?width=1024",
+        caption: "L'Electric Cinema", credit: "Wikimedia Commons" },
+      { time: 18.59, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Electric_Cinema,_Portobello_Road_-_geograph.org.uk_-_2169094.jpg?width=1024",
+        caption: "La facciata dell'Electric Cinema", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Questo è l'Electric Cinema, al numero centonovantuno, aperto nel millenovecentodieci. È uno dei primi edifici in Gran Bretagna costruiti apposta per proiettare film. Poi il quartiere si impoverisce, e il cinema con lui: nel millenovecentotrentadue cambia nome e diventa l'Imperial Playhouse.<br><br>
+Negli anni Ottanta rischia di sparire. Gli abitanti organizzano una campagna, Save Portobello Road, e tra i sostenitori ci sono Audrey Hepburn, Anthony Hopkins e Julie Christie. Il cinema chiude lo stesso, ma viene salvato e riapre nel duemilauno: oggi è uno dei cinema più eleganti di Londra. Altri cento metri avanti, all'incrocio con Tavistock Road, la storia cambia tono.`,
+    deepen: [
+      { type: "link", title: "Electric Cinema — Wikipedia", url: "https://en.wikipedia.org/wiki/Electric_Cinema,_Notting_Hill" }
+    ]
+  },
+  {
+    id: 5, ready: true,
+    name: "Incrocio con Tavistock Road — la storia di Carnival",
+    desc: "I disordini del 1958 e la festa nata da una donna e da una steel band",
+    lat: 51.5164, lon: -0.2056,
+    audio: "audio/tappa5.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Portobello_Road,_Notting_Hill_-_geograph.org.uk_-_5187748.jpg?width=1024",
+        caption: "Portobello Road", credit: "Wikimedia Commons" },
+      { time: 38.41, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Kelso_Cochrane_plaque.jpg?width=1024",
+        caption: "La targa per Kelso Cochrane", credit: "Wikimedia Commons" },
+      { time: 56.77, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Claudia_Jones_1948_-_Cropped.jpg?width=1024",
+        caption: "Claudia Jones", credit: "Wikimedia Commons" },
+      { time: 97.87, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Notting_Hill_Carinval,_Portobello_Road_by_Electric_Cinema._1983._Pic_Amarjit_Chandan.jpg?width=1024",
+        caption: "Il carnevale nel 1983, davanti all'Electric Cinema", credit: "Wikimedia Commons" },
+      { time: 130.77, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Notting_Hill_Carnival_1989_(07).jpg?width=1024",
+        caption: "Notting Hill Carnival", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Fermati qui, all'angolo con Tavistock Road. Il Notting Hill del film è una favola. Quello di settant'anni fa era un'altra cosa: case fatiscenti, stanze in affitto una a famiglia, i segni delle bombe della guerra ancora ovunque. Ti racconto la storia che il film non racconta, e da cui nasce una delle feste di strada più grandi d'Europa.<br><br>
+A fine agosto del millenovecentocinquantotto, per circa una settimana, gruppi di giovani bianchi, molti dei quali i cosiddetti Teddy Boys, danno la caccia ai residenti caraibici di queste strade. Sono giorni di violenza vera: centootto persone vengono arrestate, bianchi e neri.<br><br>
+L'anno dopo, il diciassette maggio del millenovecentocinquantanove, in Southam Street, poco più a nord, viene ucciso Kelso Cochrane, un carpentiere antiguano, in un'aggressione razzista. Il suo assassino non è mai stato condannato. Oggi una targa ricorda il punto in cui cadde.<br><br>
+Una donna decide di rispondere con la musica. Si chiama Claudia Jones, è una giornalista nata a Trinidad e dirige un giornale, il West Indian Gazette. Dopo i disordini dice che serve una festa per lavarsi via dalla bocca il sapore di Notting Hill e di Nottingham. Il trenta gennaio del millenovecentocinquantanove organizza a Londra, nel municipio di St Pancras, il primo Caribbean Carnival: al chiuso, in pieno inverno, trasmesso dalla BBC. Parte degli incassi serve a pagare le multe ai ragazzi, bianchi e neri, finiti nei guai dopo i disordini. Claudia Jones muore nel millenovecentosessantaquattro, troppo presto per vedere cosa nasce dopo.<br><br>
+Quello che nasce dopo nasce proprio qui intorno. Una vicina, Rhaune Laslett, assistente sociale, organizza ogni anno nelle strade attorno a Tavistock Road una festa per i bambini del quartiere. Nel millenovecentosessantasei invita un musicista di Trinidad, Russell Henderson, con la sua steel band. A un certo punto Henderson decide di fare un giro: si mette a camminare per le strade con lo strumento al collo, e dietro di lui si forma un corteo spontaneo. Quel corteo è il primo Notting Hill Carnival.<br><br>
+Da allora ogni fine agosto, nel weekend festivo, queste strade si riempiono: oggi è la più grande festa di strada d'Europa. Un carnevale nato da una settimana di violenza e dalla testardaggine di chi ha risposto con la musica. Ora cammina ancora per un centinaio di metri, fino alla porta più famosa di Londra.`,
+    deepen: [
+      { type: "link", title: "Carnevale di Notting Hill — Wikipedia", url: "https://it.wikipedia.org/wiki/Carnevale_di_Notting_Hill" }
+    ]
+  },
+  {
+    id: 6, ready: true,
+    name: "Westbourne Park Road 280 — la porta blu",
+    desc: "La porta del film, venduta all'asta e poi ridipinta",
+    lat: 51.51691, lon: -0.20632,
+    audio: "audio/tappa6.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/The_famous_blue_door_of_Notting_Hill.jpg?width=1024",
+        caption: "La porta blu di Westbourne Park Road", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Eccola. Westbourne Park Road, numero duecentoottanta: la casa di William Thacker nel film Notting Hill, uscito nel millenovecentonovantanove, scritto da Richard Curtis. E ti dico subito una cosa: non è su Portobello Road, come molti pensano, ma qui, in una strada vicina dove c'è sempre qualcuno che si fa una foto.<br><br>
+La porta, per le riprese, fu dipinta di blu. Dopo il film arrivarono i turisti, a frotte, e cominciarono a imbrattare il muro. Il proprietario la mise in vendita: l'originale fu battuta all'asta da Christie's, a beneficio di una causa benefica. Al suo posto ne misero una nera, per non attirare più nessuno. Poi col tempo i nuovi proprietari l'hanno ridipinta di blu. A volte basta aspettare.<br><br>
+Dentro non è mai entrato nessuno: gli interni del film sono stati girati in studio. Si racconta che la casa fosse stata, un tempo, dello stesso Richard Curtis. E si racconta anche che Rhys Ifans, l'attore che interpreta Spike, il coinquilino gallese, avesse preso così sul serio la parte da evitare di lavarsi durante le riprese. Ora gira l'angolo: trecento metri circa, fino a un vicolo che sembra finto.`,
+    deepen: [
+      { type: "link", title: "Notting Hill (film) — Wikipedia", url: "https://it.wikipedia.org/wiki/Notting_Hill_(film)" }
+    ]
+  },
+  {
+    id: 7, ready: true,
+    name: "St Luke's Mews — la casa rosa",
+    desc: "Un vicolo di stalle diventato un set",
+    lat: 51.5177, lon: -0.2035,
+    audio: "audio/tappa7.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/St_Lukes_Mews,_Notting_Hill,_London_(geograph_6086918).jpg?width=1024",
+        caption: "St Luke's Mews", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Sei a St Luke's Mews, un vicolo acciottolato che sembra finto da quanto è bello. Mews vuol dire scuderie: nasce come stalle e rimesse per le carrozze delle case più grandi di Lancaster Road e di Westbourne Park Road. Alla fine dell'Ottocento al numero otto abitava un pompiere con la moglie e otto figli.<br><br>
+Il numero ventisette è la casa rosa di Love Actually: è qui che Mark, con i suoi cartelli, dichiara l'amore a Juliet, la moglie del suo migliore amico. È una delle scene più citate del film, e la casa, ancora oggi, è rosa. Adesso viene un tratto lungo: un chilometro e duecento metri verso sud, per le vie a mezzaluna della vecchia tenuta Ladbroke. Ti racconto cosa calpesti, intanto: una pista da corsa.`,
+    deepen: [
+      { type: "link", title: "Love Actually — Wikipedia", url: "https://it.wikipedia.org/wiki/Love_Actually_-_L%27amore_davvero" }
+    ]
+  },
+  {
+    id: 8, ready: true,
+    name: "Ladbroke Square — l'ippodromo di Notting Hill",
+    desc: "Il grande fiasco del 1837: una pista per cavalli dove oggi ci sono le case",
+    lat: 51.5103, lon: -0.2021,
+    audio: "audio/tappa8.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Ladbroke_Square,_Notting_Hill_-_geograph.org.uk_-_1279430.jpg?width=1024",
+        caption: "Ladbroke Square", credit: "Wikimedia Commons" },
+      { time: 14.35, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Hippodrome_%26_Potteries.jpg?width=1024",
+        caption: "L'area dell'ippodromo e delle vecchie fornaci", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Fermati ai bordi di Ladbroke Square. Dietro quella cancellata c'è un giardino privato, uno di quelli di Notting Hill, per soli residenti. Ma nel milleottocentotrentasette qui si correva. Questo posto era un ippodromo.<br><br>
+Succede così. La zona è tutta della famiglia Ladbroke, una tenuta di campi. Un imprenditore, John Whyte, ne prende in affitto centoquaranta acri e li recinta con una palizzata di legno alta più di due metri. Vuole costruire la pista più grande di Londra: la chiama Kensington Hippodrome. Il percorso gira attorno alla collina: Portobello Road da una parte, Elgin Crescent dall'altra, Clarendon Road, e la parte sud di Ladbroke Square.<br><br>
+Già nel milleottocentotrentasette un gruppo di abitanti invade la pista per riaprire un sentiero pubblico che era stato chiuso. Intanto l'ippodromo si pubblicizza così: da qualsiasi punto della metropoli, si legge, si può arrivare in omnibus per sei penny. E chi vuole vedere le corse sale in cima alla collina.<br><br>
+Non funziona. L'ippodromo non diventa mai alla moda. Due dei suoi steward, Lord Chesterfield e il conte d'Orsay, provano perfino a cambiargli nome, e lo chiamano Victoria Park, Bayswater, in onore della nuova regina. Niente da fare. Whyte ha guai finanziari e nel milleottocentoquaranta qualcun altro rileva la sua quota dell'impresa. Nel milleottocentoquarantadue la pista chiude.<br><br>
+E al posto dei cavalli arrivano le case. I costruttori disegnano le crescent, le strade a mezzaluna, proprio sul tracciato della pista: quelle che hai attraversato per venire qui. Oggi dell'ippodromo restano solo due nomi, Hippodrome Mews e Hippodrome Place, due vicoli vicino a Portland Road.<br><br>
+Non male, per un quartiere nato da un fallimento. Adesso ottocentoventi metri verso sud-ovest, fino a un vicolo di scuderie che si è conservato quasi intatto.`,
+    deepen: [
+      { type: "link", title: "Kensington Hippodrome — Wikipedia", url: "https://en.wikipedia.org/wiki/Kensington_Hippodrome" }
+    ]
+  },
+  {
+    id: 9, ready: true,
+    name: "Holland Park Mews — le scuderie",
+    desc: "Uno dei mews meglio conservati di Londra",
+    lat: 51.5058, lon: -0.2064,
+    audio: "audio/tappa9.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/View_along_Holland_Park_Mews_-_geograph.org.uk_-_6307944.jpg?width=1024",
+        caption: "Holland Park Mews", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Holland Park Mews è un vicolo di case basse, quasi tutte protette come monumenti, e viene considerato uno dei mews meglio conservati di tutta Londra. Nasce come scuderie con gli alloggi dei cocchieri. All'ingresso c'è un arco, anche quello protetto, datato milleottocentosessantadue.<br><br>
+E ha il destino di tutto Notting Hill: lo hanno già usato come set in almeno due film. Adesso seicentoquaranta metri, quasi tutti nel verde: entra in Holland Park.`,
+    deepen: [
+      { type: "link", title: "Holland Park — Wikipedia", url: "https://it.wikipedia.org/wiki/Holland_Park" }
+    ]
+  },
+  {
+    id: 10, ready: true,
+    name: "Kyoto Garden — il giardino giapponese di Holland Park",
+    desc: "Un dono di Kyoto a Londra, con cascata, carpe koi e pavoni",
+    lat: 51.50308, lon: -0.20453,
+    audio: "audio/tappa10.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Kyoto_Gardens,_Holland_Park_2026-04-08_(1).jpg?width=1024",
+        caption: "Il Kyoto Garden", credit: "Wikimedia Commons" },
+      { time: 26.35, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Kyoto_Garden,_Holland_Park_-_geograph.org.uk_-_7620562.jpg?width=1024",
+        caption: "La cascata del Kyoto Garden", credit: "Wikimedia Commons" },
+      { time: 47.05, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Kyoto_gardens_Holland_park.jpg?width=1024",
+        caption: "Il giardino giapponese", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Sei nel Kyoto Garden, un pezzo di Giappone dentro il parco di Holland Park. Il giardino è stato aperto a settembre del millenovecentonovantuno dall'allora principe Carlo, oggi re, insieme al principe ereditario del Giappone. È un dono della Camera di commercio di Kyoto, nato per celebrare il Japan Festival che si sarebbe tenuto a Londra nel millenovecentonovantadue, e realizzato insieme al comune di Kensington e Chelsea.<br><br>
+Guarda cosa c'è: una cascata a gradini, un laghetto pieno di carpe koi, lanterne di pietra, aceri giapponesi. E soprattutto i pavoni del parco, che passeggiano come se il giardino fosse loro. Sono abbastanza mansueti, ma sono pavoni, quindi niente scherzi. Attenzione anche al ponticello sopra la cascata: non ha ringhiere.<br><br>
+Il parco in sé è ciò che resta di una grande tenuta: Holland House, in origine chiamata Cope Castle, una villa quasi distrutta nella seconda guerra mondiale. Il Consiglio di contea di Londra comprò i terreni nel millenovecentocinquantadue e ne fece un parco pubblico. Nel duemiladodici è stato aperto qui anche un secondo giardino giapponese, il Fukushima Memorial Garden, per ringraziare i britannici del sostegno dopo il disastro del duemilaundici.<br><br>
+Il giro finisce qui. Se hai ancora gambe, il parco è enorme: puoi passeggiarci a lungo. La fermata della metropolitana più vicina è Holland Park, sulla linea Central, a pochi minuti da qui.`,
+    deepen: [
+      { type: "link", title: "Holland Park — Wikipedia", url: "https://it.wikipedia.org/wiki/Holland_Park" }
+    ]
+  }
+];
+
+// Percorso pedonale reale (OpenStreetMap, a piedi) — [lat, lon]
+const ROUTE_COORDS = [[51.511228, -0.198729], [51.511575, -0.199485], [51.511865, -0.200138], [51.512073, -0.200595], [51.512359, -0.201261], [51.51239, -0.201327], [51.512449, -0.201446], [51.512688, -0.201925], [51.512903, -0.202313], [51.513216, -0.202706], [51.513355, -0.202831], [51.513438, -0.202909], [51.513475, -0.202933], [51.513508, -0.20296], [51.513521, -0.202916], [51.513525, -0.202904], [51.51355, -0.202924], [51.513577, -0.202944], [51.513592, -0.202894], [51.513577, -0.202944], [51.513605, -0.202965], [51.513639, -0.20299], [51.513624, -0.203041], [51.513611, -0.203087], [51.513852, -0.203447], [51.513915, -0.203531], [51.514319, -0.20406], [51.514408, -0.204155], [51.514487, -0.204226], [51.514513, -0.204246], [51.514702, -0.204344], [51.514726, -0.204205], [51.514702, -0.204344], [51.515004, -0.204502], [51.515066, -0.204535], [51.515108, -0.204557], [51.515574, -0.2048], [51.515906, -0.204972], [51.516179, -0.205193], [51.516465, -0.205424], [51.516564, -0.2055], [51.516544, -0.20557], [51.516516, -0.205678], [51.516544, -0.20557], [51.516564, -0.2055], [51.516659, -0.205572], [51.516705, -0.205607], [51.516731, -0.205627], [51.516773, -0.205661], [51.517111, -0.205968], [51.517026, -0.206301], [51.517006, -0.206382], [51.517026, -0.206301], [51.517111, -0.205968], [51.517231, -0.206054], [51.517526, -0.206268], [51.517772, -0.20528], [51.518057, -0.204031], [51.518102, -0.203846], [51.518081, -0.203832], [51.517714, -0.203589], [51.517731, -0.20352], [51.517714, -0.203589], [51.517382, -0.203369], [51.517338, -0.203341], [51.517233, -0.203768], [51.517207, -0.20375], [51.517156, -0.203712], [51.516302, -0.203183], [51.51628, -0.203181], [51.516273, -0.203174], [51.516286, -0.203116], [51.516294, -0.203081], [51.51628, -0.203074], [51.51625, -0.203059], [51.516213, -0.203066], [51.51626, -0.202802], [51.516277, -0.202776], [51.516295, -0.202686], [51.516268, -0.202673], [51.51551, -0.202307], [51.515472, -0.202289], [51.515429, -0.202268], [51.514787, -0.201957], [51.514378, -0.201718], [51.514326, -0.201687], [51.514248, -0.20164], [51.514231, -0.20163], [51.514173, -0.201594], [51.514079, -0.201515], [51.514058, -0.201499], [51.514052, -0.201494], [51.514021, -0.201469], [51.513982, -0.201426], [51.513975, -0.201418], [51.513777, -0.201196], [51.5137, -0.201113], [51.513551, -0.200945], [51.51347, -0.200855], [51.512868, -0.200185], [51.512842, -0.200252], [51.512801, -0.200205], [51.512406, -0.201195], [51.512378, -0.201235], [51.512359, -0.201261], [51.512341, -0.201286], [51.512103, -0.201544], [51.512056, -0.201573], [51.512005, -0.201591], [51.511969, -0.201593], [51.511948, -0.201586], [51.511918, -0.201559], [51.511867, -0.201448], [51.511474, -0.200564], [51.511406, -0.200417], [51.511201, -0.199992], [51.511187, -0.20001], [51.511149, -0.200056], [51.511112, -0.200101], [51.511094, -0.200122], [51.511084, -0.2001], [51.511069, -0.200066], [51.511038, -0.199999], [51.511012, -0.199942], [51.510999, -0.199909], [51.510998, -0.199926], [51.510993, -0.199945], [51.510729, -0.200402], [51.510707, -0.200455], [51.510641, -0.200631], [51.510597, -0.200767], [51.510586, -0.200806], [51.510295, -0.201851], [51.510288, -0.201874], [51.510279, -0.201888], [51.510274, -0.201889], [51.510266, -0.201918], [51.510248, -0.201984], [51.510301, -0.202023], [51.510283, -0.202088], [51.510301, -0.202023], [51.510248, -0.201984], [51.51023, -0.202045], [51.510221, -0.20208], [51.510221, -0.202093], [51.510219, -0.202106], [51.509658, -0.204127], [51.509651, -0.204153], [51.509642, -0.204172], [51.509627, -0.204186], [51.509613, -0.204186], [51.508833, -0.203617], [51.508806, -0.203597], [51.508787, -0.203576], [51.508773, -0.203561], [51.508736, -0.203536], [51.508698, -0.203509], [51.508659, -0.203481], [51.508452, -0.203329], [51.508434, -0.203315], [51.508413, -0.2033], [51.508012, -0.203009], [51.508001, -0.20305], [51.507979, -0.203125], [51.507958, -0.203199], [51.507946, -0.203238], [51.507911, -0.203354], [51.507875, -0.203329], [51.507851, -0.203312], [51.507826, -0.203295], [51.507809, -0.203283], [51.507789, -0.20327], [51.507766, -0.203254], [51.50774, -0.203236], [51.507688, -0.203417], [51.50768, -0.203444], [51.507673, -0.20347], [51.507629, -0.203628], [51.507595, -0.203751], [51.507494, -0.204117], [51.507459, -0.204133], [51.507452, -0.204161], [51.507431, -0.204244], [51.507358, -0.204203], [51.507245, -0.20414], [51.507125, -0.204083], [51.506981, -0.204022], [51.506844, -0.203976], [51.506709, -0.203939], [51.506642, -0.203927], [51.506554, -0.203924], [51.506457, -0.203922], [51.506379, -0.203932], [51.506304, -0.203946], [51.506221, -0.203974], [51.506286, -0.204418], [51.506287, -0.204486], [51.506277, -0.204561], [51.506244, -0.204733], [51.505792, -0.206394], [51.50533, -0.208092], [51.505249, -0.208392], [51.504852, -0.208148], [51.504777, -0.208102], [51.50477, -0.208133], [51.504755, -0.208202], [51.504679, -0.208159], [51.504378, -0.207981], [51.504331, -0.207958], [51.504257, -0.207926], [51.503645, -0.20769], [51.503658, -0.207586], [51.503665, -0.207532], [51.503611, -0.207491], [51.503573, -0.207431], [51.503555, -0.20735], [51.503552, -0.207284], [51.503565, -0.207153], [51.503359, -0.207018], [51.50329, -0.206781], [51.503192, -0.206463], [51.502858, -0.205234], [51.50283, -0.205034], [51.502787, -0.204941], [51.502806, -0.204909], [51.502813, -0.204892], [51.502821, -0.204876], [51.502833, -0.204891], [51.502853, -0.204919], [51.502864, -0.204933], [51.502898, -0.204868], [51.502882, -0.204855], [51.502868, -0.204835], [51.502853, -0.204808], [51.502846, -0.204784], [51.502843, -0.204753], [51.502844, -0.204724], [51.502842, -0.204702], [51.502837, -0.204687], [51.502829, -0.204666], [51.502823, -0.204642], [51.502824, -0.204619], [51.50283, -0.204597], [51.502848, -0.204567], [51.502868, -0.204548], [51.502893, -0.20453], [51.502923, -0.204524], [51.502958, -0.204523], [51.502995, -0.204527], [51.503048, -0.204534], [51.50308, -0.204537]];
+</script>
+<script src="../shared/app.js"></script>
+</body>
+</html>
