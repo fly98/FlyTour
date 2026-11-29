@@ -607,5 +607,36 @@
     "lon": -0.087,
     "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Tower_Bridge_London_Feb_2006.jpg?width=700",
     "url": "https://fly98.github.io/FlyTour/city/index.html"
+  },
+  {
+    "slug": "westend",
+    "country": "Regno Unito",
+    "city": "Londra",
+    "audience": "personal",
+    "title": {
+      "it": "West End di sera",
+      "en": "West End di sera",
+      "es": "West End di sera",
+      "fr": "West End di sera",
+      "de": "West End di sera",
+      "pt": "West End di sera",
+      "zh": "West End di sera"
+    },
+    "desc": {
+      "it": "Covent Garden, Seven Dials, Chinatown, Soho e Carnaby Street fino a Piccadilly Circus: una pinta prima di cena, jazz o un bicchiere dopo, e le luci di Natale.",
+      "en": "Covent Garden, Seven Dials, Chinatown, Soho e Carnaby Street fino a Piccadilly Circus: una pinta prima di cena, jazz o un bicchiere dopo, e le luci di Natale.",
+      "es": "Covent Garden, Seven Dials, Chinatown, Soho e Carnaby Street fino a Piccadilly Circus: una pinta prima di cena, jazz o un bicchiere dopo, e le luci di Natale.",
+      "fr": "Covent Garden, Seven Dials, Chinatown, Soho e Carnaby Street fino a Piccadilly Circus: una pinta prima di cena, jazz o un bicchiere dopo, e le luci di Natale.",
+      "de": "Covent Garden, Seven Dials, Chinatown, Soho e Carnaby Street fino a Piccadilly Circus: una pinta prima di cena, jazz o un bicchiere dopo, e le luci di Natale.",
+      "pt": "Covent Garden, Seven Dials, Chinatown, Soho e Carnaby Street fino a Piccadilly Circus: una pinta prima di cena, jazz o un bicchiere dopo, e le luci di Natale.",
+      "zh": "Covent Garden, Seven Dials, Chinatown, Soho e Carnaby Street fino a Piccadilly Circus: una pinta prima di cena, jazz o un bicchiere dopo, e le luci di Natale."
+    },
+    "duration": "~3h con cena (audio ~21 min)",
+    "distance": "4,0 km (lineare)",
+    "stops": 12,
+    "lat": 51.5125,
+    "lon": -0.131,
+    "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/London_Chinatown_Gate_2024.jpg?width=700",
+    "url": "https://fly98.github.io/FlyTour/westend/index.html"
   }
 ]

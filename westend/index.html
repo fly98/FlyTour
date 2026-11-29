@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FlyTour">
+<meta name="theme-color" content="#2a2622">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png">
+<title>West End di sera — Audioguida</title>
+<link href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="../index.html" class="back-link">← Tutti i percorsi</a>
+    <div class="eyebrow">Passeggiata narrata · ~3h · 4,0 km, lineare, a piedi</div>
+    <h1>West End di sera</h1>
+    <p class="subtitle">Il primo rione di Roma: la Suburra, torri medievali, il Marchese del Grillo, i ragazzi di via Panisperna e chiese di milleseicento anni. Cammina, e ti racconto io.</p>
+  </header>
+
+  <div class="trail" id="trail"></div>
+
+  <div class="map-wrap"><div id="map"></div></div>
+
+  <div class="toggle-row">
+    <div class="toggle-label"><b>Riproduzione automatica</b><br>Parte da sola quando arrivi a una tappa</div>
+    <label class="switch">
+      <input type="checkbox" id="autoplayToggle" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="gps-status" id="gpsStatusRow" style="cursor:pointer;">
+    <div class="gps-dot" id="gpsDot"></div>
+    <span id="gpsText">Posizione non attiva — tocca "Attiva GPS" qui sotto</span>
+    <button class="reset-link" id="resetBtn">Ricomincia il giro</button>
+  </div>
+
+  <div id="gpsDebug" style="display:none; font-size:11px; opacity:0.6; padding:4px 20px 0; font-family:monospace; line-height:1.5;"></div>
+
+  <div class="stops" id="stops"></div>
+
+  <footer>Genera audio con Google Cloud TTS · fatto per camminarci sopra</footer>
+</div>
+
+<div class="arrival-overlay" id="arrivalOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Sei arrivato</div>
+    <div class="arrival-title" id="arrivalTitle">—</div>
+    <div class="arrival-actions">
+      <button class="btn btn-ghost" id="laterBtn">Più tardi</button>
+      <button class="btn btn-primary" id="playNowBtn">▶ Riproduci</button>
+    </div>
+  </div>
+</div>
+
+<div class="text-modal-overlay" id="textModalOverlay">
+  <div class="text-modal">
+    <div class="text-modal-header">
+      <div class="text-modal-title" id="textModalTitle">—</div>
+      <button class="text-modal-close" id="textModalClose">✕</button>
+    </div>
+    <div class="text-modal-body" id="textModalBody"></div>
+    <div class="yt-links" id="ytLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="ytLinksList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="arrival-overlay" id="endOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Tappa completata</div>
+    <div class="arrival-title" id="endTitle">—</div>
+    <div class="yt-links" id="endYtLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="endYtLinksList"></div>
+    </div>
+    <div class="arrival-actions" style="margin-top:16px;">
+      <button class="btn btn-primary" id="endCloseBtn">Continua a camminare</button>
+    </div>
+  </div>
+</div>
+
+<div class="player" id="player">
+  <div class="photo-panel" id="photoPanel">
+    <img id="photoImg" src="" alt="">
+    <button class="player-close" id="playerCloseBtn">✕</button>
+    <div class="photo-caption" id="photoCaption"></div>
+  </div>
+  <div class="player-top">
+    <div class="player-name" id="playerName">—</div>
+  </div>
+  <div class="seek-row">
+    <span class="time-label" id="timeElapsed">0:00</span>
+    <input type="range" class="seek" id="seekBar" min="0" max="100" value="0" step="0.1">
+    <span class="time-label right" id="timeRemaining">-0:00</span>
+  </div>
+  <div class="transport">
+    <button class="skip-btn" id="backBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 19l-7-7 7-7M4 12h13a4 4 0 000-8"/></svg>
+      <span>15s</span>
+    </button>
+    <button class="play-btn" id="playPauseBtn" style="width:52px;height:52px;">
+      <svg viewBox="0 0 24 24" fill="#241a12" style="width:20px;height:20px;"><path id="playIcon" d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="skip-btn" id="fwdBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 5l7 7-7 7M20 12H7a4 4 0 010-8"/></svg>
+      <span>15s</span>
+    </button>
+  </div>
+  <audio id="audioEl" style="display:none;"></audio>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<script>
+// ---- Dati tappe: West End di sera, Londra (11 tappe, lineare, a piedi, solo italiano) ----
+
+const STOPS = [
+  {
+    id: 1, ready: true,
+    name: "Covent Garden — la piazza e la chiesa degli attori",
+    desc: "Inigo Jones, il Punch di Pepys e il fiore di Eliza Doolittle",
+    lat: 51.5116, lon: -0.124,
+    audio: "audio/tappa1.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/London_-_Covent_Garden_-_View_WSW_on_St_Paul's_Church_1638_by_Inigo_Jones,_the_'Actors'_Church'.jpg?width=1024",
+        caption: "Covent Garden di sera", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Buonasera, e benvenuti nel West End di sera. Questo giro è pensato per la sera del giovedì: parte da Covent Garden, passa per Seven Dials, Chinatown e Soho, e finisce a Piccadilly Circus, dove c'è la metropolitana. Sono circa quattro chilometri, con le pause per una birra e per la cena, e dura una serata intera: ascolta con calma, e fermati dove ti va. Se parti verso le cinque e mezza, il buio è già sceso, e le luci sono l'attrazione principale.<br><br>
+Siamo nella piazza di Covent Garden, davanti alla chiesa dal grande portico con le colonne. La piazza è nata nel milleseicentotrentuno, quando Francis Russell, quarto conte di Bedford, incaricò l'architetto Inigo Jones di costruire case eleganti intorno a una piazza, la prima piazza regolare di Londra, ispirata a quelle italiane. Il conte voleva una chiesa semplice, non molto meglio di un fienile, e si racconta che Jones gli abbia risposto: avrete il più bel fienile d'Inghilterra.<br><br>
+La chiesa è St Paul's, completata nel milleseicentotrentatré, ed è la prima chiesa interamente nuova costruita a Londra dopo la Riforma. È soprannominata la chiesa degli attori, the Actors' Church, per i legami storici con il teatro. E proprio sotto questo portico, nel milleseicentosessantadue, il diarista Samuel Pepys scrisse di aver visto uno spettacolo di burattini italiano, con un personaggio di nome Punch: è considerato il primo spettacolo di Punch and Judy in Inghilterra. Per questo il pub di fronte, che vedi, si chiama Punch and Judy.<br><br>
+Il mercato della frutta e della verdura, che per secoli riempì la piazza, si trasferì sull'altra riva del Tamigi circa mezzo secolo fa, e la piazza è diventata il posto dove si va a vedere gli artisti di strada, sotto lo stesso portico. In serata, a dicembre, ci sono luci, un grande albero e spesso mercatini. Una curiosità di cinema: sotto questo portico, nel film My Fair Lady, Eliza Doolittle vende fiori. È la finzione di una commedia, Pigmalione di Shaw, ma la scena è ambientata proprio qui.<br><br>
+Un po' di storia del mercato. Le bancarelle di frutta, verdura e fiori cominciarono a comparire qui dal milleseicentocinquanta circa, e per tre secoli questa fu la principale piazza del mercato ortofrutticolo di Londra. Nel milleottocentotrenta l'architetto Charles Fowler costruì la grande struttura coperta che vedi, la Central Market, e più tardi si aggiunsero il Flower Market, che oggi ospita il London Transport Museum, e la Floral Hall. Nel millenovecentosettantaquattro il mercato si trasferì a Nine Elms, a circa cinque chilometri a sud-ovest, e dopo una protesta pubblica gli edifici furono salvati dalla demolizione: nel millenovecentottanta il mercato centrale riaprì come centro commerciale.<br><br>
+E il nome? Covent viene da convent, convento: il terreno era il giardino del convento dell'Abbazia di Westminster, e il nome compare già in un documento del millecinquecentoquindici. Qui accanto, in Bow Street, c'è il Royal Opera House, il terzo teatro costruito su questo sito, dopo due distrutti dal fuoco; e poco più in là, in Drury Lane, il Theatre Royal, il primo teatro dell'area, aperto nel milleseicentosessantatré. Per questo, dal Seicento, Covent Garden è sinonimo di teatro.`,
+    deepen: [
+      { type: "link", title: "St Paul's, Covent Garden — Wikipedia", url: "https://en.wikipedia.org/wiki/St_Paul%27s,_Covent_Garden" }
+    ]
+  },
+  {
+    id: 2, ready: true,
+    name: "Royal Opera House — il teatro che bruciò due volte",
+    desc: "Bow Street, il terzo teatro e la rivalità con Drury Lane",
+    lat: 51.5129, lon: -0.1222,
+    audio: "audio/tappa12.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Royal_Opera_House,_Covent_Garden,_London_WC2_-_geograph.org.uk_-_4481270.jpg?width=800",
+        caption: "Il Royal Opera House", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Prima di lasciare Covent Garden, cammina fino a Bow Street, per circa duecento metri: lì c'è l'ingresso del Royal Opera House, con il suo grande portico classico. È il terzo teatro costruito su questo sito: i primi due furono distrutti da un incendio, un pericolo grave nell'era prima dell'elettricità. Il primo apre nel millesettecentotrentadue; quello attuale è dell'Ottocento.<br><br>
+Per il primo secolo fu soprattutto un teatro di prosa, e per volere di Carlo Secondo il Covent Garden e il Theatre Royal di Drury Lane, il suo rivale, ebbero quasi il monopolio del teatro parlato a Londra: per questo l'ingresso si apre su Bow Street, dalla parte opposta rispetto a Drury Lane. L'opera arrivò nel milleottocentoquarantasette, e nel millenovecentoquarantacinque il teatro divenne la casa della Royal Opera, seguita l'anno dopo dal Royal Ballet. Se la sera c'è una rappresentazione, vedrai gente elegante all'ingresso.`,
+    deepen: [
+      { type: "link", title: "Royal Opera House — Wikipedia", url: "https://en.wikipedia.org/wiki/Royal_Opera_House" }
+    ]
+  },
+  {
+    id: 3, ready: true,
+    name: "Lamb and Flag — il pub del secchio di sangue",
+    desc: "Prima birra: il pub di Rose Street e l'agguato a Dryden",
+    lat: 51.5116, lon: -0.1256,
+    audio: "audio/tappa2.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/The_Lamb_and_Flag,_Rose-an-Grouse_-_geograph.org.uk_-_8249564.jpg?width=1024",
+        caption: "Il Lamb and Flag", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Circa trecento metri a ovest, in una stradina stretta, Rose Street, c'è il primo pub che ti consiglio: il Lamb and Flag, al numero trentatré. Se l'ora è giusta, è il momento di una pinta o di un bicchiere di vino prima di cena. È piccolo e spesso affollato, ma al piano di sopra, nella Dryden Room, di solito c'è posto, e quando fa bello molti bevono in strada.<br><br>
+Il pub ha una reputazione violenta. Nell'Ottocento il piano di sopra ospitava incontri di pugilato a mani nude, e il locale era soprannominato the Bucket of Blood, il secchio di sangue. Edificio e licenza hanno una storia incerta: si dice che il palazzo risalga ai tempi dei Tudor e che sia pub dal milleseicentoventitré, ma gli storici lo considerano un errore; il primo pub documentato qui è del millesettecentosettantadue, e il nome Lamb and Flag è del milleottocentotrentatré.<br><br>
+E poi il nome Dryden, quello della sala. Nella notte tra il diciotto e il diciannove dicembre del milleseicentosettantanove, nella vicina Rose Alley, il poeta John Dryden fu aggredito da uomini mascherati mentre tornava a casa dal suo caffè: l'episodio si chiama Rose Alley Ambuscade, e si racconta che i mandanti fossero legati al conte di Rochester, un nemico letterario. La storia è rimasta nel nome della sala. Finisci la tua birra, e andiamo a Seven Dials.<br><br>
+Il pub si raggiunge da Rose Street, oppure da Floral Street passando per un vicolo stretto, Lazenby Court: sta un po' nascosto, e per questo, secondo la guida della CAMRA, l'associazione degli amanti della birra, non è turistico come altri pub dell'area. Il locale è gestito da Fuller's, una birreria londinese storica, dal duemilaundici, e la sua birra alla spina è quella tipica: una pinta di bitter, se vuoi provare qualcosa di locale.`,
+    deepen: [
+      { type: "link", title: "Lamb and Flag, Covent Garden — Wikipedia", url: "https://en.wikipedia.org/wiki/Lamb_and_Flag,_Covent_Garden" }
+    ]
+  },
+  {
+    id: 4, ready: true,
+    name: "Seven Dials — sei quadranti per sette strade",
+    desc: "Thomas Neale, la colonna che non c'era e il trucco di un costruttore",
+    lat: 51.5137, lon: -0.1274,
+    audio: "audio/tappa3.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Seven_Dials_Sundial_-_geograph.org.uk_-_6363472.jpg?width=800",
+        caption: "Seven Dials", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ora una breve camminata verso nord, e arrivi a un incrocio strano: sette strade che convergono in un piccolo cerchio, con al centro una colonna di pietra. Siamo a Seven Dials. Guarda la colonna: in cima ha dei quadranti solari. Quanti? Se li conti, sono sei.<br><br>
+Il motivo è una storia di costruttori. L'area fu progettata all'inizio degli anni novanta del Seicento da Thomas Neale, un parlamentare e speculatore soprannominato the Great Projector. Il suo piano, presentato a Christopher Wren, prevedeva sei strade a stella, con una chiesa al centro. Ma Neale aggiunse all'ultimo una settima strada per costruire più case, e la chiesa non fu mai costruita. La colonna, disegnata dallo scalpellino Edward Pierce nel milleseicentonovantatré e novantaquattro, ha sei quadranti: il settimo, dicono, è la colonna stessa, che fa da ombra.<br><br>
+La colonna originale non c'è più: nel millesettecentosettantatré fu rimossa, e oggi si trova in un paese del Surrey. Quella che vedi è una replica fedele, inaugurata nel millenovecentoottantanove dalla regina Beatrice dei Paesi Bassi. Il quartiere, poi, ebbe una pessima fama nell'Ottocento: Charles Dickens lo descrive nei suoi Sketches by Boz come un posto di miseria. Oggi, invece, è pieno di negozi e bar. Dell'impianto originale restano solo due case, in Monmouth Street e in Neal Street. E il nome di Neale vive nelle vie vicine: Neal Street, e Neal's Yard.<br><br>
+Una curiosità di Seven Dials, tra le tante. Nel milleseicentonovantaquattro il diarista John Evelyn scrisse di aver visto qui sette strade fare una stella intorno a una colonna dorica: è una delle prime descrizioni del posto. Neale aveva un piano preciso: disporre le strade a triangoli per ricavare il massimo numero di case da affittare, e sperava di attirare residenti ricchi, sull'onda del successo di Covent Garden. Non fu così: il quartiere decadde, e la gente benestante non arrivò mai.`,
+    deepen: [
+      { type: "link", title: "Seven Dials — Wikipedia", url: "https://en.wikipedia.org/wiki/Seven_Dials,_London" }
+    ]
+  },
+  {
+    id: 5, ready: true,
+    name: "Chinatown — dove si cena",
+    desc: "Gerrard Street, i marinai di Limehouse e la cena",
+    lat: 51.5112, lon: -0.1311,
+    audio: "audio/tappa4.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/London_Chinatown_Gate_2024.jpg?width=1024",
+        caption: "Chinatown, Gerrard Street", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ora scendi verso Gerrard Street: dopo circa cinquecento metri ti ritrovi sotto le lanterne rosse di Chinatown, l'area tra Leicester Square e Shaftesbury Avenue. È il posto ideale per cenare: i ristoranti sono tanti, rapidi e a buon prezzo. Un'indicazione tra le tante, per chi cerca un posto semplice e conveniente: Wong Kei, in Wardour Street, un locale grande e senza fronzoli, un tempo famoso per i camerieri bruschi. Scegli il posto che ti ispira dalla vetrina.<br><br>
+Mentre cammini, nota i dettagli: le lanterne rosse appese sopra la strada, i portali decorati, le scritte in cinese, i negozi di alimentari con le anatre laccate in vetrina. A Chinatown si celebra, ogni anno, il Capodanno cinese, e i festeggiamenti arrivano fino a Leicester Square, a due passi da qui.<br><br>
+La storia è meno ovvia di quanto si pensi. La prima Chinatown di Londra non era qui: era a Limehouse, vicino al porto, dove vivevano marinai cinesi e le loro mogli. Gerrard Street, negli anni cinquanta, era una via di locali malfamati e negozietti dubbi. Poi, negli anni sessanta, cominciarono ad aprire i primi ristoranti e supermercati cinesi, e nacque la Chinatown che vedi.<br><br>
+E ancora un'altra storia, da non dimenticare: nel seminterrato del numero trentanove di Gerrard Street, alla fine di ottobre del millenovecentocinquantanove, il sassofonista Ronnie Scott aprì la prima versione del suo jazz club. Ci torneremo tra poco, perché il club poi si trasferì poco lontano. Buona cena: ti aspetto qui.`,
+    deepen: [
+      { type: "link", title: "Chinatown, London — Wikipedia", url: "https://en.wikipedia.org/wiki/Chinatown,_London" }
+    ]
+  },
+  {
+    id: 6, ready: true,
+    name: "Leicester Square — la piazza dei film",
+    desc: "Shakespeare tra i delfini, Charlot e le anteprime",
+    lat: 51.5103, lon: -0.1301,
+    audio: "audio/tappa10.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Leicester_Square_(August_2023)_07.jpg?width=1024",
+        caption: "Leicester Square", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Dopo cena, circa centocinquanta metri verso est e sei in Leicester Square, la piazza dei cinema. Qui si tengono quasi tutte le anteprime cinematografiche britanniche: l'Odeon, costruito nel millenovecentotrentasette, e l'Empire fanno la loro parte, e quando c'è un red carpet la folla si accampa per ore. A dicembre, nella piazza c'è anche un mercatino di Natale.<br><br>
+Al centro, in un piccolo giardino, c'è una fontana con la statua di William Shakespeare, circondata da delfini: l'ha scolpita l'italiano Giovanni Fontana nel milleottocentosettantaquattro, ispirandosi al monumento a Shakespeare nell'Abbazia di Westminster. Agli angoli ci sono i busti di personaggi legati alla piazza: Newton, Reynolds, John Hunter e William Hogarth, che abitò proprio qui. E poi c'è Charlie Chaplin, una statua del millenovecentottantuno di John Doubleday.<br><br>
+La piazza prende il nome dal conte di Leicester, che nel Seicento comprò il terreno, e nel Settecento era un quartiere elegante, con residenti come Frederick, principe di Galles, e gli artisti Hogarth e Joshua Reynolds. Poi, alla fine del Settecento, divenne un luogo di divertimenti, e lo è rimasto. Lasciati la piazza alle spalle e sali verso nord: ti aspetta il jazz.`,
+    deepen: [
+      { type: "link", title: "Leicester Square — Wikipedia", url: "https://en.wikipedia.org/wiki/Leicester_Square" }
+    ]
+  },
+  {
+    id: 7, ready: true,
+    name: "Frith Street — jazz e un pub liberty",
+    desc: "Ronnie Scott's e il Dog and Duck, per il dopocena",
+    lat: 51.5135, lon: -0.1318,
+    audio: "audio/tappa5.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Dog_and_Duck,_Soho_-_geograph.org.uk_-_1893554.jpg?width=800",
+        caption: "Frith Street", credit: "Wikimedia Commons" },
+      { time: 30.35, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Dog_and_Duck,_Soho,_2025-08-10.jpg?width=800",
+        caption: "Il Dog and Duck", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Da Leicester Square, circa cinquecento metri verso nord, entri nel cuore di Soho: Frith Street. Qui, al numero quarantasette, c'è il club che ti ho promesso, Ronnie Scott's: dal millenovecentosessantacinque il jazz club ha casa qui, dopo gli inizi in Gerrard Street nel millenovecentocinquantanove. Oggi è uno dei jazz club più famosi del mondo, e ogni sera c'è qualcosa in programma. Se hai voglia di musica dal vivo, conviene prenotare prima dal sito.<br><br>
+Se invece preferisci un bicchiere in un pub, a pochi passi, in Bateman Street, c'è il Dog and Duck, il secondo locale che ti consiglio. È un pub minuscolo, tutto marmi colorati, piastrelle e specchi enormi: un angolo di età vittoriana intatto. Si racconta che George Orwell ci bevesse, e come in tante storie di pub, forse è vero; si dice, infatti, che lo facesse in molti locali. Un bicchiere di vino, o una mezza pinta, e poi si riparte.<br><br>
+E un altro nome, per chi ama le atmosfere d'epoca: poco lontano, in Greek Street, c'era Kettner's, un famoso ristorante di Soho dell'Ottocento, frequentato da molti personaggi. E ancora prima del jazz club, negli anni trenta, il Café de Paris e l'Hippodrome ospitavano musicisti jazz americani. Soho, insomma, è sempre stata la città della musica notturna.<br><br>
+E ricorda che Soho, tra gli anni cinquanta e sessanta, fu la culla della musica britannica. Nel seminterrato di un caffè di Old Compton Street, il 2i's Coffee Bar, che oggi non esiste più, si dice sia cresciuto il rock'n'roll inglese; e nel millenovecentosessantaquattro, a Brewer Street, suonò la prima band di David Bowie, in un locale che si chiamava Jack of Clubs. Il nome Soho compare per la prima volta intorno al milleseicentotrentasei.`,
+    deepen: [
+      { type: "link", title: "Ronnie Scott's Jazz Club — Wikipedia", url: "https://en.wikipedia.org/wiki/Ronnie_Scott%27s_Jazz_Club" }
+    ]
+  },
+  {
+    id: 8, ready: true,
+    name: "Broadwick Street — la pompa del colera",
+    desc: "John Snow, 1854, e il manico che salvò Londra",
+    lat: 51.5134, lon: -0.1358,
+    audio: "audio/tappa6.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/John_Snow_memorial_and_pub.jpg?width=1024",
+        caption: "La pompa di John Snow", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ora prosegui verso ovest per circa cinquecento metri, passando, se ti va, da Berwick Street, dove c'è uno dei mercati più antichi di Londra e una concentrazione di negozi di dischi: negli anni ottanta la via era soprannominata the Golden Mile of Vinyl. Poi arrivi in Broadwick Street, e davanti a un pub, il John Snow, vedi una pompa dell'acqua rossa senza manico.<br><br>
+A proposito di Berwick Street, un po' di colore. Su questa strada c'è un mercato che dura da generazioni: a una bancarella, negli anni sessanta, lavorò il giovane Marc Bolan, quello dei T. Rex, aiutando sua madre. Berwick Street è anche sulla copertina dell'album What's the Story Morning Glory degli Oasis, del millenovecentonovantacinque. E si dice che proprio qui, nel milleottocentoottanta, siano comparsi per la prima volta i pomodori a Londra.<br><br>
+Nel milleottocentocinquantaquattro, in questo quartiere, scoppiò un'epidemia di colera. Allora si credeva che il male si diffondesse nell'aria. Un medico, John Snow, mappò le case dei malati e scoprì che quasi tutti prendevano l'acqua dalla pompa di Broad Street, il nome di allora di questa strada. Convinse le autorità a togliere il manico alla pompa, e l'epidemia calò. Fu uno dei momenti fondanti dell'epidemiologia: si capì che il colera si diffondeva con l'acqua contaminata, e la rete idrica di Londra fu migliorata.<br><br>
+La pompa che vedi è una replica, senza manico per ricordare quel gesto. Il pub John Snow è proprio qui accanto, a pochi passi dal luogo dove sorgeva la pompa originale. Un brindisi alla medicina, se volete. Poi si continua: il prossimo posto è tutto un altro mondo.<br><br>
+Per chi vuole il dettaglio medico: Snow dimostrò che il colera non era causato dall'aria, ma dall'acqua contaminata da una fogna. Come conseguenza, il vecchio sistema delle pompe di Londra fu migliorato. Da qui nacque l'idea moderna della mappa epidemiologica: scrivere su una cartina dove abitano i malati per capire da dove viene il male.`,
+    deepen: [
+      { type: "link", title: "1854 Broad Street cholera outbreak — Wikipedia", url: "https://en.wikipedia.org/wiki/1854_Broad_Street_cholera_outbreak" }
+    ]
+  },
+  {
+    id: 9, ready: true,
+    name: "Carnaby Street — la Swinging London",
+    desc: "La strada della moda degli anni sessanta e le luci di Natale",
+    lat: 51.5133, lon: -0.1396,
+    audio: "audio/tappa7.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Carnaby_London.jpg?width=1024",
+        caption: "Carnaby Street", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ancora circa quattrocento metri e sei in Carnaby Street. Questa strada pedonale, negli anni sessanta, fu il centro mondiale della moda giovanile, la Swinging London. Il pioniere fu John Stephen, che aprì qui il primo negozio di moda all'angolo con Beak Street: una targa verde lo ricorda. Intorno a questi negozi si muoveva tutta la scena giovanile di quegli anni.<br><br>
+A dicembre Carnaby è famosa per le sue luci di Natale: ogni anno la strada viene coperta di installazioni luminose, di solito a tema, e la sera è il momento più bello per vederle. Fotografa senza fretta. Al suo ingresso, all'angolo con Broadwick Street, c'è un murale che si chiama The Spirit of Soho. E se cerchi un pub storico, lo Shakespeare's Head, qui vicino, dichiara di esserci dal millesettecentotrentacinque.<br><br>
+Un dettaglio di urbanistica: la vicina Regent Street fu completata nel milleottocentoventitré da John Nash, e il suo scopo fu anche separare Soho, affollata e popolare, da Mayfair, elegante e ricca. Carnaby sta dal lato di Soho, più popolare e vivace: un buon terreno per la moda e la musica dei giovani. Ora scendi verso Regent Street: è il momento delle luci più grandi.<br><br>
+Un altro tassello di storia. Nel Settecento, qui intorno, la zona di Soho era una delle più cosmopolite di Londra: vi si rifugiarono famiglie di ugonotti francesi, e per questo ancora oggi c'è tanta cucina francese, e un famoso pub di Dean Street, il French House.`,
+    deepen: [
+      { type: "link", title: "Carnaby Street — Wikipedia", url: "https://en.wikipedia.org/wiki/Carnaby_Street" }
+    ]
+  },
+  {
+    id: 10, ready: true,
+    name: "Liberty — il galeone di legno",
+    desc: "Un grande magazzino costruito con due navi da guerra",
+    lat: 51.5144, lon: -0.1405,
+    audio: "audio/tappa11.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/View_of_Liberty_from_Great_Marlborough_Street_-_geograph.org.uk_-_6095126.jpg?width=1024",
+        caption: "Liberty, Great Marlborough Street", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Prima di Regent Street, una piccola deviazione, a circa duecento metri da Carnaby: in Great Marlborough Street c'è un edificio in stile Tudor, con travi a vista e un tetto inclinato. Sembra del Cinquecento, ma è del millenovecentoventiquattro: è Liberty, uno dei grandi magazzini più belli di Londra.<br><br>
+Lo fondò nel milleottocentosettantacinque Arthur Lasenby Liberty, che prese in prestito duemila sterline dal futuro suocero per aprire un negozio in Regent Street. E il bello è come fu costruito questo edificio: con il legno di due navi da guerra dismesse, la HMS Impregnable e la HMS Hindustan. Il fronte su Great Marlborough Street è lungo quanto la Hindustan, e si dice che i ponti delle navi siano diventati i pavimenti del negozio. Liberty non lo vide mai: morì nel millenovecentodiciassette, sette anni prima.`,
+    deepen: [
+      { type: "link", title: "Liberty (department store) — Wikipedia", url: "https://en.wikipedia.org/wiki/Liberty_(department_store)" }
+    ]
+  },
+  {
+    id: 11, ready: true,
+    name: "Regent Street — il corso delle luci",
+    desc: "La curva di Nash illuminata, verso Piccadilly",
+    lat: 51.5112, lon: -0.1385,
+    audio: "audio/tappa8.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Regent_Street_Christmas_Lights_2016_-_geograph.org.uk_-_5233956.jpg?width=1024",
+        caption: "Regent Street", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Eccoci in Regent Street, la grande strada curva che John Nash progettò per collegare Regent's Park a St James's Park, tagliando in due il West End. Ai primi dell'Ottocento Nash voleva uno scenario degno di una capitale: edifici classici in pietra chiara, e un percorso che ancora oggi, soprattutto di sera, a dicembre, con le luci appese sopra la strada, è uno dei più scenografici di Londra.<br><br>
+Camminala verso sud, e lasciati guidare dalla curva: dopo circa trecentocinquanta metri si apre il Circus. Se hai ancora voglia di luci, la tua passeggiata gratuita può continuare: Regent Street, Burlington Arcade e Oxford Street fanno parte di un classico giro di luci natalizie. Ma intanto arriviamo al nostro ultimo posto.<br><br>
+Il numero duecentodiciotto di Regent Street è un altro pezzo di storia che hai già incontrato: è lì che nel milleottocentosettantacinque Arthur Liberty aprì il suo primo negozio, East India House, dove vendeva sete colorate dall'Oriente. Nash aveva immaginato Regent Street come un grande viale per un pubblico ricco, e da allora non ha mai smesso di esserlo.`,
+    deepen: [
+      { type: "link", title: "Regent Street — Wikipedia", url: "https://en.wikipedia.org/wiki/Regent_Street" }
+    ]
+  },
+  {
+    id: 12, ready: true,
+    name: "Piccadilly Circus — Eros che non è Eros",
+    desc: "Le insegne luminose, Anteros e Lord Shaftesbury",
+    lat: 51.51, lon: -0.1345,
+    audio: "audio/tappa9.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/London,_Piccadilly_Circus_--_2016_--_4866.jpg?width=1024",
+        caption: "Piccadilly Circus di sera", credit: "Wikimedia Commons" },
+      { time: 22.55, url: "https://commons.wikimedia.org/wiki/Special:FilePath/London_Shaftesbury_Memorial_Fountain_(%22Eros%22),_Piccadilly_Circus_01.jpg?width=800",
+        caption: "La Shaftesbury Memorial Fountain", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Eccoci a Piccadilly Circus, il punto dove finisce questa serata, e dove c'è la stazione della metropolitana. Il Circus, qui, non c'entra con gli animali: è la parola latina per cerchio, un incrocio rotondo creato nel milleottocentodiciannove per collegare Regent Street a Piccadilly. È famoso per gli schermi e le insegne luminose sul lato nord, e per la statua al centro.<br><br>
+La statua che tutti chiamano Eros non è Eros. Si chiama Shaftesbury Memorial Fountain, ed è un monumento al settimo conte di Shaftesbury, un filantropo che combatté contro il lavoro minorile. L'ha scolpita Alfred Gilbert, inaugurata il ventinove giugno del milleottocentonovantatré, e raffigura, in realtà, Anteros, il fratello di Eros, dio dell'amore ricambiato e maturo, come lo descrisse lo stesso Gilbert, contrapposto al frivolo tiranno Cupido. Per il modello usò un assistente di studio di sedici anni, Angelo Colarossi.<br><br>
+Altri dettagli: la statua è di alluminio, un materiale molto raro e nuovo per l'epoca, e all'inizio suscitò molte polemiche. Gilbert, a quanto si racconta, ci rimise dei soldi. E nella posizione originale la freccia non puntava Shaftesbury Avenue, come tutti dicono: puntava verso Lower Regent Street. Per l'ultimo brindisi, o per la metropolitana, hai tutto qui intorno. Buona notte: è stata una bella serata.<br><br>
+Un ultimo dettaglio di topografia. Shaftesbury Avenue, la strada che parte da qui verso nord-est, fu costruita tra il milleottocentosettantasette e il milleottocentoottantasei dall'architetto George Vulliamy e dall'ingegnere Joseph Bazalgette, lo stesso delle fogne di Londra, per collegare Regent Street con Charing Cross. E la fontana è decorata con otto targhe che raccontano scene della vita di Lord Shaftesbury, con pesci e figure marine ai piedi del monumento: Gilbert pensava che i dettagli marinareschi sarebbero stati apprezzati, ma il pubblico, allora, aveva altre idee.<br><br>
+Per chiudere, un consiglio pratico. Piccadilly Circus è uno dei punti più affollati di Londra, soprattutto la sera: tieni lo zaino davanti e il telefono in tasca. La stazione della metropolitana è proprio qui, sulla Piccadilly e la Bakerloo. Se c'è sciopero, controlla prima. E se hai ancora gambe, le luci di Natale continuano lungo Regent Street verso nord, fino a Oxford Circus: sono un'ultima passeggiata gratuita.`,
+    deepen: [
+      { type: "link", title: "Shaftesbury Memorial Fountain — Wikipedia", url: "https://en.wikipedia.org/wiki/Shaftesbury_Memorial_Fountain" }
+    ]
+  }
+];
+
+// Percorso pedonale reale (OpenStreetMap, a piedi) — [lat, lon]
+const ROUTE_COORDS = [[51.511595, -0.123995], [51.511737, -0.12366], [51.511756, -0.123615], [51.511769, -0.123585], [51.511801, -0.123509], [51.51186, -0.123576], [51.51187, -0.123586], [51.511888, -0.123598], [51.5119, -0.123608], [51.511921, -0.123613], [51.511939, -0.123617], [51.511956, -0.123623], [51.511962, -0.123617], [51.51198, -0.123593], [51.511993, -0.123587], [51.512004, -0.123586], [51.512041, -0.123599], [51.512087, -0.123493], [51.512239, -0.123144], [51.512257, -0.1231], [51.512315, -0.123166], [51.512336, -0.123186], [51.512373, -0.123105], [51.512685, -0.122394], [51.512689, -0.122367], [51.512721, -0.122358], [51.512891, -0.122178], [51.512721, -0.122358], [51.512689, -0.122367], [51.512685, -0.122394], [51.512373, -0.123105], [51.512336, -0.123186], [51.512315, -0.123166], [51.512257, -0.1231], [51.512239, -0.123144], [51.512087, -0.123493], [51.512041, -0.123599], [51.512059, -0.123677], [51.512048, -0.123703], [51.512038, -0.123719], [51.512002, -0.123694], [51.511965, -0.123772], [51.511937, -0.123833], [51.511894, -0.123904], [51.511716, -0.124304], [51.511493, -0.124802], [51.51141, -0.125008], [51.51139, -0.12505], [51.511372, -0.125093], [51.511357, -0.125122], [51.511437, -0.125485], [51.511467, -0.125598], [51.511599, -0.125621], [51.51163, -0.125627], [51.511648, -0.125636], [51.511659, -0.125654], [51.511677, -0.125612], [51.511687, -0.125613], [51.511768, -0.125635], [51.511828, -0.125654], [51.511897, -0.125693], [51.511927, -0.125559], [51.511957, -0.125435], [51.512154, -0.125684], [51.512246, -0.125798], [51.512276, -0.125817], [51.512299, -0.125833], [51.512312, -0.125841], [51.512343, -0.125875], [51.512363, -0.125898], [51.512368, -0.125904], [51.512701, -0.126298], [51.512739, -0.126333], [51.51278, -0.126268], [51.512853, -0.126201], [51.512955, -0.126004], [51.51296, -0.125994], [51.513013, -0.126064], [51.513245, -0.126364], [51.51325, -0.12637], [51.513246, -0.126379], [51.513252, -0.126387], [51.513269, -0.126409], [51.513285, -0.126428], [51.513292, -0.126437], [51.513301, -0.126418], [51.513314, -0.126416], [51.513413, -0.126573], [51.513621, -0.126879], [51.513636, -0.126906], [51.513655, -0.12694], [51.51365, -0.126977], [51.513631, -0.126989], [51.513624, -0.126991], [51.513627, -0.127021], [51.513629, -0.127046], [51.513631, -0.12707], [51.513632, -0.127086], [51.513685, -0.12709], [51.513702, -0.127122], [51.513702, -0.127127], [51.513713, -0.127136], [51.513737, -0.127155], [51.513696, -0.127398], [51.513679, -0.1275], [51.513647, -0.127485], [51.513493, -0.127412], [51.513477, -0.127373], [51.513268, -0.127476], [51.513167, -0.127537], [51.513137, -0.127555], [51.513116, -0.127568], [51.51309, -0.127593], [51.513072, -0.127611], [51.51286, -0.127816], [51.512844, -0.127832], [51.51282, -0.127868], [51.512804, -0.127893], [51.51279, -0.127885], [51.512775, -0.127894], [51.512771, -0.127925], [51.51274, -0.127932], [51.512718, -0.127937], [51.512738, -0.128191], [51.512759, -0.128496], [51.512767, -0.128656], [51.512765, -0.128718], [51.51276, -0.128746], [51.512713, -0.128715], [51.512709, -0.128735], [51.512697, -0.12879], [51.512677, -0.128888], [51.512673, -0.128909], [51.512183, -0.128543], [51.512025, -0.12849], [51.511924, -0.128482], [51.511907, -0.128481], [51.511736, -0.128496], [51.511699, -0.128499], [51.5117, -0.128518], [51.51175, -0.12924], [51.511746, -0.129277], [51.511745, -0.129285], [51.511748, -0.129319], [51.511747, -0.129351], [51.511746, -0.129385], [51.511736, -0.129455], [51.511684, -0.129898], [51.511566, -0.130383], [51.511543, -0.130448], [51.511522, -0.13051], [51.511321, -0.131054], [51.511278, -0.131173], [51.511216, -0.131344], [51.511206, -0.131373], [51.511171, -0.131346], [51.511087, -0.131279], [51.510654, -0.130939], [51.510595, -0.130894], [51.510597, -0.130791], [51.510526, -0.130587], [51.510404, -0.13022], [51.510377, -0.130228], [51.51035, -0.130222], [51.510326, -0.130203], [51.510306, -0.130173], [51.510293, -0.130135], [51.510289, -0.130103], [51.510288, -0.130092], [51.510292, -0.130049], [51.510303, -0.13001], [51.510322, -0.129979], [51.510345, -0.129958], [51.510371, -0.129949], [51.510397, -0.129954], [51.510422, -0.12997], [51.510441, -0.129998], [51.510455, -0.130035], [51.510775, -0.129826], [51.510783, -0.129822], [51.510958, -0.129727], [51.510985, -0.129664], [51.511048, -0.129505], [51.511142, -0.129164], [51.511222, -0.129209], [51.511697, -0.129359], [51.511746, -0.129385], [51.511812, -0.129429], [51.511969, -0.129555], [51.512067, -0.12965], [51.512194, -0.129782], [51.51221, -0.129799], [51.512241, -0.129842], [51.512196, -0.129959], [51.51224, -0.130004], [51.512472, -0.13022], [51.512531, -0.130281], [51.512554, -0.130291], [51.512549, -0.130309], [51.512538, -0.13035], [51.512524, -0.130397], [51.51252, -0.130431], [51.512517, -0.130439], [51.512469, -0.130568], [51.512477, -0.130575], [51.512517, -0.130617], [51.512565, -0.130668], [51.512571, -0.130674], [51.512555, -0.130715], [51.512562, -0.130734], [51.512832, -0.1309], [51.512841, -0.130906], [51.512845, -0.13091], [51.51285, -0.130913], [51.512881, -0.130938], [51.512904, -0.130957], [51.51291, -0.130962], [51.512907, -0.130976], [51.512896, -0.131001], [51.512879, -0.131041], [51.512872, -0.131059], [51.513132, -0.131241], [51.513145, -0.131251], [51.513159, -0.131261], [51.513177, -0.131275], [51.513206, -0.131296], [51.513216, -0.131305], [51.513567, -0.131541], [51.513216, -0.131305], [51.513004, -0.131848], [51.51297, -0.131938], [51.51296, -0.131945], [51.512944, -0.131988], [51.512923, -0.13204], [51.512921, -0.132048], [51.512711, -0.132595], [51.512514, -0.133072], [51.512526, -0.133111], [51.512628, -0.133289], [51.512746, -0.133395], [51.512743, -0.133411], [51.51273, -0.133462], [51.512722, -0.133494], [51.51272, -0.133503], [51.512949, -0.133682], [51.512954, -0.133689], [51.512968, -0.13371], [51.512974, -0.133719], [51.512976, -0.133725], [51.512968, -0.133729], [51.512802, -0.134183], [51.51266, -0.134572], [51.512661, -0.134574], [51.512658, -0.134576], [51.512652, -0.134593], [51.512648, -0.134606], [51.512649, -0.134611], [51.512874, -0.134836], [51.512877, -0.134842], [51.512888, -0.134868], [51.512893, -0.134885], [51.512901, -0.134894], [51.513136, -0.135096], [51.513211, -0.135161], [51.513233, -0.135194], [51.513228, -0.13521], [51.513151, -0.135462], [51.513128, -0.135534], [51.51312, -0.135558], [51.513111, -0.135589], [51.513398, -0.135808], [51.513508, -0.135892], [51.513495, -0.135931], [51.513493, -0.13594], [51.513347, -0.136444], [51.513357, -0.136462], [51.513352, -0.136504], [51.513348, -0.13654], [51.513345, -0.136553], [51.513015, -0.13762], [51.513032, -0.137615], [51.513065, -0.137641], [51.513044, -0.137707], [51.513009, -0.137719], [51.513023, -0.137727], [51.513043, -0.137737], [51.513048, -0.13774], [51.512888, -0.138043], [51.512876, -0.138067], [51.512882, -0.138074], [51.512859, -0.138131], [51.512833, -0.138208], [51.51279, -0.13831], [51.512793, -0.13834], [51.512846, -0.13839], [51.512918, -0.138464], [51.512997, -0.138547], [51.513038, -0.138588], [51.513121, -0.138675], [51.513138, -0.138703], [51.513109, -0.138775], [51.513088, -0.138821], [51.513113, -0.138848], [51.513124, -0.138843], [51.513191, -0.138915], [51.513232, -0.138958], [51.51327, -0.139001], [51.513304, -0.139038], [51.513372, -0.139116], [51.51339, -0.139136], [51.513453, -0.139206], [51.513464, -0.139218], [51.513474, -0.139229], [51.513502, -0.139259], [51.513512, -0.139269], [51.513627, -0.139394], [51.513629, -0.139401], [51.513628, -0.139411], [51.513589, -0.139503], [51.51356, -0.13957], [51.513535, -0.139627], [51.513471, -0.139771], [51.513535, -0.139627], [51.51356, -0.13957], [51.513589, -0.139503], [51.513628, -0.139411], [51.513629, -0.139401], [51.513627, -0.139394], [51.513661, -0.139421], [51.513684, -0.139363], [51.5138, -0.13945], [51.513861, -0.139462], [51.513935, -0.139427], [51.514183, -0.139398], [51.514047, -0.13989], [51.514056, -0.139898], [51.514098, -0.139929], [51.514151, -0.139968], [51.514157, -0.139972], [51.514154, -0.139981], [51.514079, -0.140234], [51.5144, -0.1405], [51.514079, -0.140234], [51.514072, -0.14025], [51.514066, -0.140264], [51.514046, -0.140321], [51.514044, -0.140328], [51.513948, -0.14061], [51.51379, -0.141079], [51.513781, -0.141075], [51.51375, -0.141047], [51.513723, -0.141024], [51.513702, -0.141006], [51.513694, -0.141], [51.513163, -0.140546], [51.51308, -0.140474], [51.512183, -0.139681], [51.512165, -0.139664], [51.512051, -0.139559], [51.512048, -0.139557], [51.511783, -0.139317], [51.511704, -0.139252], [51.511701, -0.139249], [51.51168, -0.139229], [51.511657, -0.139208], [51.511654, -0.139206], [51.511648, -0.139201], [51.511603, -0.139161], [51.511086, -0.138715], [51.511173, -0.138475], [51.511259, -0.13824], [51.511261, -0.138235], [51.51127, -0.138212], [51.511292, -0.138157], [51.511297, -0.138143], [51.511211, -0.138062], [51.510942, -0.137782], [51.510587, -0.137342], [51.510582, -0.137335], [51.510564, -0.137308], [51.51055, -0.137288], [51.510545, -0.137282], [51.510563, -0.13725], [51.510559, -0.137197], [51.510527, -0.136761], [51.510512, -0.136723], [51.510513, -0.136708], [51.510497, -0.136697], [51.510475, -0.136682], [51.510475, -0.136666], [51.510472, -0.136616], [51.510469, -0.136566], [51.510468, -0.136554], [51.510462, -0.13647], [51.510419, -0.135864], [51.510364, -0.13521], [51.510299, -0.134989], [51.510224, -0.134876], [51.510154, -0.134892], [51.510129, -0.134896], [51.5101, -0.1349], [51.510061, -0.13492], [51.510041, -0.134824], [51.510025, -0.134768], [51.510009, -0.134712], [51.51, -0.134682], [51.509993, -0.134657], [51.509988, -0.134644], [51.509979, -0.134612], [51.50999, -0.134589], [51.51, -0.134556], [51.51001, -0.134513], [51.51001, -0.134501]];
+</script>
+<script src="../shared/app.js"></script>
+</body>
+</html>
