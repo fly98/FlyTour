@@ -669,5 +669,36 @@
     "lon": -0.072,
     "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Brick_Lane_Mosque.JPG?width=700",
     "url": "https://fly98.github.io/FlyTour/eastend/index.html"
+  },
+  {
+    "slug": "thames",
+    "country": "Regno Unito",
+    "city": "Londra",
+    "audience": "personal",
+    "title": {
+      "it": "Il Tamigi di sera",
+      "en": "Il Tamigi di sera",
+      "es": "Il Tamigi di sera",
+      "fr": "Il Tamigi di sera",
+      "de": "Il Tamigi di sera",
+      "pt": "Il Tamigi di sera",
+      "zh": "Il Tamigi di sera"
+    },
+    "desc": {
+      "it": "Dal Millennium Bridge alla London Eye lungo la South Bank: Oxo Tower, mercato dei libri sotto Waterloo Bridge, Royal Festival Hall.",
+      "en": "Dal Millennium Bridge alla London Eye lungo la South Bank: Oxo Tower, mercato dei libri sotto Waterloo Bridge, Royal Festival Hall.",
+      "es": "Dal Millennium Bridge alla London Eye lungo la South Bank: Oxo Tower, mercato dei libri sotto Waterloo Bridge, Royal Festival Hall.",
+      "fr": "Dal Millennium Bridge alla London Eye lungo la South Bank: Oxo Tower, mercato dei libri sotto Waterloo Bridge, Royal Festival Hall.",
+      "de": "Dal Millennium Bridge alla London Eye lungo la South Bank: Oxo Tower, mercato dei libri sotto Waterloo Bridge, Royal Festival Hall.",
+      "pt": "Dal Millennium Bridge alla London Eye lungo la South Bank: Oxo Tower, mercato dei libri sotto Waterloo Bridge, Royal Festival Hall.",
+      "zh": "Dal Millennium Bridge alla London Eye lungo la South Bank: Oxo Tower, mercato dei libri sotto Waterloo Bridge, Royal Festival Hall."
+    },
+    "duration": "~1h (audio ~6 min)",
+    "distance": "2,3 km (lineare)",
+    "stops": 5,
+    "lat": 51.5065,
+    "lon": -0.109,
+    "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Oxo_Tower_London_June_2016_001.jpg?width=700",
+    "url": "https://fly98.github.io/FlyTour/thames/index.html"
   }
 ]
