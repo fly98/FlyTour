@@ -605,7 +605,7 @@
     "stops": 12,
     "lat": 51.511,
     "lon": -0.087,
-    "cover": "Tower_Bridge_London_Feb_2006.jpg?width=700",
+    "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Tower_Bridge_London_Feb_2006.jpg?width=700",
     "url": "https://fly98.github.io/FlyTour/city/index.html"
   }
 ]
