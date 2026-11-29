@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FlyTour">
+<meta name="theme-color" content="#2a2622">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png">
+<title>City e Bankside — Audioguida</title>
+<link href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="../index.html" class="back-link">← Tutti i percorsi</a>
+    <div class="eyebrow">Passeggiata narrata · ~3h · 5,2 km, lineare, a piedi</div>
+    <h1>City e Bankside</h1>
+    <p class="subtitle">Il primo rione di Roma: la Suburra, torri medievali, il Marchese del Grillo, i ragazzi di via Panisperna e chiese di milleseicento anni. Cammina, e ti racconto io.</p>
+  </header>
+
+  <div class="trail" id="trail"></div>
+
+  <div class="map-wrap"><div id="map"></div></div>
+
+  <div class="toggle-row">
+    <div class="toggle-label"><b>Riproduzione automatica</b><br>Parte da sola quando arrivi a una tappa</div>
+    <label class="switch">
+      <input type="checkbox" id="autoplayToggle" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="gps-status" id="gpsStatusRow" style="cursor:pointer;">
+    <div class="gps-dot" id="gpsDot"></div>
+    <span id="gpsText">Posizione non attiva — tocca "Attiva GPS" qui sotto</span>
+    <button class="reset-link" id="resetBtn">Ricomincia il giro</button>
+  </div>
+
+  <div id="gpsDebug" style="display:none; font-size:11px; opacity:0.6; padding:4px 20px 0; font-family:monospace; line-height:1.5;"></div>
+
+  <div class="stops" id="stops"></div>
+
+  <footer>Genera audio con Google Cloud TTS · fatto per camminarci sopra</footer>
+</div>
+
+<div class="arrival-overlay" id="arrivalOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Sei arrivato</div>
+    <div class="arrival-title" id="arrivalTitle">—</div>
+    <div class="arrival-actions">
+      <button class="btn btn-ghost" id="laterBtn">Più tardi</button>
+      <button class="btn btn-primary" id="playNowBtn">▶ Riproduci</button>
+    </div>
+  </div>
+</div>
+
+<div class="text-modal-overlay" id="textModalOverlay">
+  <div class="text-modal">
+    <div class="text-modal-header">
+      <div class="text-modal-title" id="textModalTitle">—</div>
+      <button class="text-modal-close" id="textModalClose">✕</button>
+    </div>
+    <div class="text-modal-body" id="textModalBody"></div>
+    <div class="yt-links" id="ytLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="ytLinksList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="arrival-overlay" id="endOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Tappa completata</div>
+    <div class="arrival-title" id="endTitle">—</div>
+    <div class="yt-links" id="endYtLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="endYtLinksList"></div>
+    </div>
+    <div class="arrival-actions" style="margin-top:16px;">
+      <button class="btn btn-primary" id="endCloseBtn">Continua a camminare</button>
+    </div>
+  </div>
+</div>
+
+<div class="player" id="player">
+  <div class="photo-panel" id="photoPanel">
+    <img id="photoImg" src="" alt="">
+    <button class="player-close" id="playerCloseBtn">✕</button>
+    <div class="photo-caption" id="photoCaption"></div>
+  </div>
+  <div class="player-top">
+    <div class="player-name" id="playerName">—</div>
+  </div>
+  <div class="seek-row">
+    <span class="time-label" id="timeElapsed">0:00</span>
+    <input type="range" class="seek" id="seekBar" min="0" max="100" value="0" step="0.1">
+    <span class="time-label right" id="timeRemaining">-0:00</span>
+  </div>
+  <div class="transport">
+    <button class="skip-btn" id="backBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 19l-7-7 7-7M4 12h13a4 4 0 000-8"/></svg>
+      <span>15s</span>
+    </button>
+    <button class="play-btn" id="playPauseBtn" style="width:52px;height:52px;">
+      <svg viewBox="0 0 24 24" fill="#241a12" style="width:20px;height:20px;"><path id="playIcon" d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="skip-btn" id="fwdBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 5l7 7-7 7M20 12H7a4 4 0 010-8"/></svg>
+      <span>15s</span>
+    </button>
+  </div>
+  <audio id="audioEl" style="display:none;"></audio>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<script>
+// ---- Dati tappe: City e Bankside, Londra (10 tappe, lineare, a piedi, solo italiano) ----
+
+const STOPS = [
+  {
+    id: 1, ready: true,
+    name: "Horizon 22 — la City dall'alto",
+    desc: "Duecentocinquantaquattro metri sopra Bishopsgate, e lo 'Stump' che c'era prima",
+    lat: 51.516, lon: -0.0818,
+    audio: "audio/tappa1.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/22_Bishopsgate_From_Bank.jpg?width=800",
+        caption: "Horizon 22, al cinquantottesimo piano di 22 Bishopsgate", credit: "Wikimedia Commons" },
+      { time: 93.82, url: "https://commons.wikimedia.org/wiki/Special:FilePath/2024-08-17_view_from_Horizon_22_-_05.jpg?width=1024",
+        caption: "Il panorama da Horizon 22", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Buongiorno e benvenuti nella City. Oggi è il giorno più lungo della vacanza, ma anche il più bello da guardare: parte dal punto più alto che si possa raggiungere gratis in Europa, scende verso la Torre, passa il Tower Bridge, cammina lungo il fiume tra i mercati e i teatri della riva sud, e arriva a St Paul's Cathedral giusto in tempo per il canto serale, l'Evensong, delle cinque. Sono circa cinque chilometri e mezzo, quasi tutti in piano, e questo audio ti accompagna per tre ore abbondanti: puoi fermarlo e riprenderlo quando vuoi.<br><br>
+Siamo al piede di 22 Bishopsgate, il grattacielo più alto della City: duecentosettantotto metri. L'osservatorio, Horizon 22, è al cinquantottesimo piano, a duecentocinquantaquattro metri da terra, e ci si arriva con due ascensori velocissimi, circa quarantun secondi. È gratuito, ma solo con prenotazione, e apre alle dieci nei giorni feriali. Se avete il biglietto, salite adesso e riprendete questo audio lassù.<br><br>
+Un dettaglio che piace ai londinesi: Horizon 22 batte di dieci metri la piattaforma dello Shard, che è a duecentoquarantaquattro metri ed è a pagamento. Qui si sale gratis, e al momento dell'apertura, nel settembre del duemilaventitré, fu presentata come la piattaforma panoramica gratuita più alta d'Europa. Il grattacielo è stato costruito dove doveva sorgere un altro progetto, il Pinnacle: i lavori si fermarono per problemi di finanziamento, restò solo un moncone di cemento e i londinesi lo ribattezzarono, con la loro solita gentilezza, the Stump, il ceppo.<br><br>
+Cosa guardare da quassù, per orientarvi. A sud vedete il fiume che disegna le sue anse, con lo Shard enorme e, più a sinistra, il Tower Bridge, minuscolo come un giocattolo: è lì che andremo. Verso ovest, la cupola di St Paul's, dove finiremo. E ai vostri piedi, tra i palazzi, le strade della City seguono ancora il disegno medievale, e in qualche caso quello romano: Bishopsgate, la strada che porta il nome della vecchia porta della città, è una strada romana che esce verso nord. Prendetevi il tempo che volete, poi scendiamo.<br><br>
+Mentre guardi, ti do qualche nome. Quello a forma di proiettile è il Gherkin, il cetriolino, di Norman Foster, aperto nel duemilaquattro. Quello che si allarga verso l'alto, come un walkie-talkie, è appunto il Walkie Talkie, e ha un soprannome peggiore: nell'estate del duemilatredici la sua facciata concava, riflettendo il sole, fuse la carrozzeria di un'auto parcheggiata lì sotto, e la stampa lo chiamò il Fryscraper, il grattacielo friggitore. E poi il Cheesegrater, la grattugia, il Leadenhall Building, che ha davvero la forma di un cuneo inclinato.<br><br>
+Una nota su cosa stai guardando. La City, il quartiere dove siamo, è il centro storico e finanziario di Londra, un miglio quadrato più o meno: è l'unico pezzo di Londra che ha un proprio sindaco, il Lord Mayor, e una propria polizia. Poco più a est il quartiere cambia: è l'East End, dove andremo un altro giorno. E in fondo, dove il fiume si allarga verso est, c'è la Londra del porto, delle navi, di cui tra poco vedremo il cuore.`,
+    deepen: [
+      { type: "link", title: "22 Bishopsgate — Wikipedia", url: "https://en.wikipedia.org/wiki/22_Bishopsgate" }
+    ]
+  },
+  {
+    id: 2, ready: true,
+    name: "Leadenhall Market — sopra il foro romano",
+    desc: "Il mercato vittoriano costruito sopra la più grande basilica a nord delle Alpi",
+    lat: 51.513, lon: -0.0835,
+    audio: "audio/tappa2.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Leadenhall_Market_In_London_-_Feb_2006.jpg?width=1024",
+        caption: "Leadenhall Market", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Scendi e cammina verso sud, per meno di cinquecento metri, tra le facciate di vetro. Cerca una piccola apertura tra gli edifici moderni: all'improvviso ti ritrovi dentro una galleria vittoriana verde, rosso scuro e crema, con il tetto di ferro e vetro e il pavimento di ciottoli. È Leadenhall Market, uno dei posti più incredibili della City, e a dicembre è facile trovarlo addobbato per le feste.<br><br>
+La storia comincia più di millenovecento anni fa. Qui, nel centro esatto della Londinium romana, intorno al settanta dopo Cristo sorse il foro con la sua basilica, cioè il tribunale e la sede dell'amministrazione, rifatta intorno al cento. Secondo le ricostruzioni era la più grande basilica a nord delle Alpi, più grande di Trafalgar Square. Sotto i ciottoli su cui cammini ci sono ancora i suoi resti, e la linea di Bishopsgate, Cheapside e Leadenhall Street ricalca le vecchie strade romane.<br><br>
+Nel Trecento qui c'era già un mercato di carne, pollame e selvaggina, e il nome viene da una grande casa con il tetto di piombo, la Leaden Hall. Quello che vedi oggi è dell'ottocento: lo ha disegnato nel milleottocentoottantuno Horace Jones, l'architetto della City, lo stesso dei mercati di Smithfield e Billingsgate, e lo stesso che disegnò il Tower Bridge, dove arriveremo tra poco. Quando i lavori aprirono gli scavi, Jones trovò per caso parte della basilica romana sotto le fondamenta.<br><br>
+E poi c'è il cinema. Questo è il passaggio da cui Harry Potter e Hagrid entrano nel mondo magico nel primo film: la porta blu dell'ottico, in Bull's Head Passage, è l'ingresso del Leaky Cauldron, il Paiolo Magico, e da lì si arriva a Diagon Alley. Nella vita reale, il pub dietro è un pub vero: se avete già fame, qui si mangia bene, ma teniamoci leggeri, perché più avanti c'è Borough Market.<br><br>
+Prima di andare, alza gli occhi: appena fuori dal mercato, in Lime Street, c'è un edificio che sembra una raffineria rovesciata, con tubi, scale e ascensori di acciaio inossidabile sulla facciata. È il Lloyd's Building, disegnato da Richard Rogers e finito nel millenovecentoottantasei, e ha l'aspetto di un edificio con gli organi all'esterno, per lasciare gli interni liberi. Per una zona di edifici dell'ottocento, e di mercati romani, è uno shock, ed è questo il bello della City: ogni secolo ha lasciato il suo strato.`,
+    deepen: [
+      { type: "link", title: "Leadenhall Market — Wikipedia", url: "https://en.wikipedia.org/wiki/Leadenhall_Market" }
+    ]
+  },
+  {
+    id: 3, ready: true,
+    name: "St Dunstan in the East — la chiesa diventata giardino",
+    desc: "La torre di Wren e le rovine bombardate nel 1941",
+    lat: 51.5097, lon: -0.0822,
+    audio: "audio/tappa3.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/St._Dunstan_in_the_East_Church_Garden_-_geograph.org.uk_-_5213257.jpg?width=1024",
+        caption: "St Dunstan in the East", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ancora circa cinquecento metri verso sud, giù per le stradine del vecchio quartiere del porto, ed ecco uno dei segreti meglio custoditi della City: St Dunstan in the East. Dall'esterno vedi solo una torre con una guglia. Entra: dentro, dove dovrebbe esserci la navata, c'è un giardino.<br><br>
+La chiesa nasce intorno al millecento ed è dedicata a Dunstan, un monaco inglese del decimo secolo, poi arcivescovo di Canterbury. Del suo santo si racconta una leggenda: avrebbe afferrato il diavolo per il naso con le tenaglie da fabbro. È appunto una leggenda, ma spiega perché fabbri e orafi lo scelsero come patrono. La chiesa fu danneggiata dal Grande Incendio del milleseicentosessantasei, rattoppata, e tra il milleseicentonovantacinque e il millesettecentouno Christopher Wren le aggiunse la torre e la guglia che vedi.<br><br>
+Nel milleottocentodiciassette si scoprì che il peso del tetto stava spingendo i muri fuori dalla verticale di una ventina di centimetri, e la navata fu ricostruita, riaprendo nel milleottocentoventuno. Poi arrivò la notte del bombardamento. Nel millenovecentoquarantuno, durante il Blitz, la chiesa fu colpita e distrutta: la torre di Wren e la guglia resistettero, insieme ai muri nord e sud.<br><br>
+Dopo la guerra la Chiesa d'Inghilterra non la ricostruì, e nel millenovecentosessantasette la City of London decise di trasformare le rovine in un giardino pubblico, aperto nel millenovecentosettantuno. Hanno piantato alberi e rampicanti tra i muri senza tetto e hanno messo una piccola fontana dove c'era la navata. Siediti un attimo: è uno dei posti più tranquilli e fotogenici del giro, ed è quasi vuoto nei weekend. Da qui andiamo verso il fiume: circa un chilometro, fino al Tower Bridge.<br><br>
+Un ultimo dettaglio, per chi ama le coincidenze. Il Grande Incendio del milleseicentosessantasei cominciò a Pudding Lane, a poche centinaia di metri da qui, nella notte tra il primo e il due settembre. Samuel Pepys, il celebre diarista, salì sulla torre di una chiesa lì vicino, All Hallows by the Tower, per vedere le fiamme, e scrisse sul suo diario che era la vista più triste di desolazione che avesse mai visto. La città che oggi vedi, con le sue chiese di Wren sparse tra i grattacieli, è la conseguenza di quella notte.`,
+    deepen: [
+      { type: "link", title: "St Dunstan-in-the-East — Wikipedia", url: "https://en.wikipedia.org/wiki/St_Dunstan-in-the-East" }
+    ]
+  },
+  {
+    id: 4, ready: true,
+    name: "Tower Bridge — il ponte e l'autobus che saltò",
+    desc: "Horace Jones, uno scheletro d'acciaio vestito da castello e il numero 78",
+    lat: 51.5055, lon: -0.0754,
+    audio: "audio/tappa4.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Tower_Bridge_London_Feb_2006.jpg?width=1024",
+        caption: "Il Tower Bridge", credit: "Wikimedia Commons" },
+      { time: 156.47, url: "https://commons.wikimedia.org/wiki/Special:FilePath/View_of_the_raised_bascule_of_Tower_Bridge_-_geograph.org.uk_-_4072106.jpg?width=1024",
+        caption: "Le bascule alzate", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ora la camminata è un po' più lunga: circa un chilometro, passando accanto alla Torre di Londra, che vedrai vicino, con le sue mura. Poi eccolo, il Tower Bridge. Molti turisti lo scambiano per London Bridge, che invece è il ponte, molto più modesto, qualche centinaio di metri a monte: questo, con le torri gotiche e le passerelle azzurre, è il Tower Bridge, e nessun altro ponte di Londra gli somiglia.<br><br>
+Fu costruito tra il milleottocentoottantasei e il milleottocentonovantaquattro. Serviva un ponte che attraversasse il Tamigi vicino alla Torre, in una zona dove il porto era così trafficato che un ponte fisso avrebbe bloccato le navi: si scelse un ponte levatoio, con due ali che si alzano al centro, le bascule. Il progetto è di Horace Jones, l'architetto della City che abbiamo incontrato a Leadenhall, con l'ingegnere John Wolfe Barry, figlio di Charles Barry, l'architetto del Palazzo di Westminster. Jones morì nel milleottocentoottantasette e non vide mai il ponte finito.<br><br>
+Il ponte è in realtà una struttura d'acciaio, rivestita di pietra e granito per farlo sembrare un castello medievale e non stonare accanto alla Torre. Costò più di un milione di sterline, che oggi sarebbero oltre cento milioni. Lo inaugurò il trenta giugno del milleottocentonovantaquattro il principe di Galles, a nome di sua madre, la regina Vittoria. Nel primo anno si alzava circa diciassette volte al giorno: oggi, solo un paio.<br><br>
+Un po' di storia sul ponte. Il Tower Bridge ha le passerelle alte, quelle azzurre tra le due torri, che all'inizio dovevano servire ai pedoni quando il ponte si alzava. Ma quasi nessuno le usava: preferivano aspettare che il ponte si riabbassasse, e col tempo le passerelle furono chiuse. Oggi sono una mostra, la Tower Bridge Exhibition, con un pavimento di vetro dal quale si guarda il traffico, e il Tamigi, sotto i piedi: se vi sentite coraggiosi, e avete tempo, ne vale la pena.<br><br>
+Due curiosità da ricordare. Per le Olimpiadi del duemiladodici, i cinque cerchi olimpici furono appesi al ponte, ben visibili da lontano. E c'è l'equivoco più famoso, quello con il vicino. Nel millenovecentosessantotto un imprenditore americano, Robert McCulloch, comprò il London Bridge, il ponte vero, quello ottocentesco, e lo fece ricostruire pietra per pietra a Lake Havasu City, in Arizona. Una leggenda racconta che credesse di comprare il Tower Bridge: lui lo smentì sempre, e probabilmente è appunto una leggenda. Il Tower Bridge, comunque, è ancora qui.<br><br>
+E ora l'aneddoto più famoso. Il trenta dicembre del millenovecentocinquantadue un autobus rosso a due piani, il numero settantotto, stava attraversando il ponte quando le bascule cominciarono ad alzarsi: il guardiano si era dimenticato di suonare la campana e chiudere il cancello. L'autista, Albert Gunter, decise di accelerare. Il bus saltò il vuoto, circa un metro, e atterrò sull'altra ala. Nessun ferito tra i circa venti passeggeri, e per l'autista ci fu un premio di dieci sterline. È una storia vera, e ancora oggi puoi prendere il settantotto e attraversare il ponte.`,
+    deepen: [
+      { type: "link", title: "Tower Bridge — Wikipedia", url: "https://en.wikipedia.org/wiki/Tower_Bridge" }
+    ]
+  },
+  {
+    id: 5, ready: true,
+    name: "Hay's Galleria — la dispensa di Londra",
+    desc: "Il vecchio molo del tè sotto un tetto di vetro, e la nave che si muove",
+    lat: 51.5063, lon: -0.084,
+    audio: "audio/tappa5.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Hay's_Galleria_London_June_2016.jpg?width=1024",
+        caption: "Hay's Galleria", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Attraversato il ponte, siamo sulla riva sud. Cammina lungo il fiume verso ovest per circa settecentocinquanta metri, e svolta dentro Hay's Galleria, una grande galleria coperta da una volta di vetro e ferro, alta circa ventisette metri. Qui, nell'Ottocento, c'era uno dei grandi moli del porto di Londra: i clipper carichi di tè arrivavano dall'India e dalla Cina, e per un certo periodo l'ottanta per cento dei prodotti secchi importati a Londra passava da questo molo. Per questo lo chiamavano the Larder of London, la dispensa di Londra.<br><br>
+Il molo fu bombardato nel millenovecentoquaranta e chiuse nel millenovecentosettanta. Negli anni ottanta lo trasformarono in una galleria con bar e negozi, e al centro misero una scultura dell'artista David Kemp, The Navigators: una nave di bronzo, alta circa diciotto metri, che si muove, con i remi che si agitano nell'acqua. Fermati un attimo a vederla. Poi esci dal lato opposto: ti aspetta il mercato.`,
+    deepen: [
+      { type: "link", title: "Hay's Galleria — Wikipedia", url: "https://en.wikipedia.org/wiki/Hay%27s_Galleria" }
+    ]
+  },
+  {
+    id: 6, ready: true,
+    name: "Borough Market — mille anni di mercato",
+    desc: "Il più antico mercato alimentare di Londra, e una cattedrale dietro l'angolo",
+    lat: 51.5055, lon: -0.091,
+    audio: "audio/tappa6.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/London_-_Borough_Market_-_geograph.org.uk_-_2976733.jpg?width=480",
+        caption: "Borough Market", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ancora circa seicento metri, passando sotto il London Bridge, e arriviamo a Borough Market. Se è l'ora giusta, è il momento di fare uno spuntino: formaggi, salumi, tartufi, ostriche, e bancarelle di cibo da strada. Scegliete quello che vi ispira.<br><br>
+Il mercato dice di esistere dal millequattordici, e probabilmente da molto prima. In quell'anno, la saga di Snorri Sturluson racconta un episodio a Southwark e la descrive come un grande centro di mercato: da qui nasce la data. Per secoli Southwark fu un sobborgo fuori dalle mura: chi veniva da sud, dal Kent e dal Sussex, portava carri di cibo fino al London Bridge, e il caos in High Street era tale che la prima menzione formale di un mercato ortofrutticolo, nel milleduecentosettantasei, è proprio il suo spostamento in High Street. Nel millesettecentocinquantasei il mercato si trasferì nel luogo dove è ancora oggi.<br><br>
+Oggi è il principale mercato alimentare di Londra, con più di cento banchi, e funziona sotto i grandi archi della ferrovia, con i treni che passano proprio sopra le tue teste. E poco più in là, a due passi, c'è Southwark Cathedral, la chiesa gotica più antica di Londra, dell'inizio del Duecento circa: se ti avanza un po' di tempo, dagli un'occhiata. Poi si riparte lungo il fiume.<br><br>
+Una curiosità sulla zona: il mercato è stato ripetutamente al centro delle cronache, e non sempre per il cibo. Per secoli la zona di Borough fu il quartiere delle locande, delle prigioni e dei teatri, perché stava fuori dalla giurisdizione della City. Qui si bevevano birra e vino, qui si andava al teatro e agli spettacoli di orsi, e qui finivano i pellegrini diretti a Canterbury: Geoffrey Chaucer, nei Racconti di Canterbury, fa partire i suoi pellegrini dalla Tabard Inn, una locanda di Southwark. Immaginate la strada, piena di carri, di bestie, di cibo, di gente: il mercato di oggi è un'immagine rimasta del grande disordine di allora.`,
+    deepen: [
+      { type: "link", title: "Borough Market — Wikipedia", url: "https://en.wikipedia.org/wiki/Borough_Market" }
+    ]
+  },
+  {
+    id: 7, ready: true,
+    name: "Southwark Cathedral — la chiesa dei teatranti",
+    desc: "La chiesa gotica più antica di Londra e il fratello di Shakespeare",
+    lat: 51.5064, lon: -0.0899,
+    audio: "audio/tappa11.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Northwest_View_of_Southwark_Cathedral_(01).jpg?width=1024",
+        caption: "Southwark Cathedral", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Qui accanto, a poche decine di passi dal mercato, c'è Southwark Cathedral. Non è la cattedrale più famosa, ma è la chiesa gotica più antica di Londra, dell'inizio del Duecento, costruita su un luogo di culto ancora più antico: nel Medioevo era la chiesa di un priorato, St Mary Overie, che significa, più o meno, di Santa Maria al di là del fiume.<br><br>
+È anche la chiesa dei teatranti. Qui fu sepolto, nel milleseicentosette, Edmund Shakespeare, il fratello minore di William, anche lui attore. E dentro, c'è un monumento al drammaturgo con una vetrata che racconta i suoi personaggi. Entrare è gratis e si sta in silenzio: se c'è un coro che prova, fermatevi qualche minuto.`,
+    deepen: [
+      { type: "link", title: "Southwark Cathedral — Wikipedia", url: "https://en.wikipedia.org/wiki/Southwark_Cathedral" }
+    ]
+  },
+  {
+    id: 8, ready: true,
+    name: "Clink e Golden Hinde — la prigione e il galeone",
+    desc: "Da dove viene 'in the clink' e la nave di Drake",
+    lat: 51.5071, lon: -0.0919,
+    audio: "audio/tappa12.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Rose_window,_Southwark.jpg?width=1024",
+        caption: "Clink Street", credit: "Wikimedia Commons" },
+      { time: 29.35, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Golden_Hinde_Replica,_Southwark_-_geograph.org.uk_-_194098.jpg?width=480",
+        caption: "La Golden Hinde", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Sulla strada verso il Globe, in Clink Street, un vicolo stretto tra due muri di mattoni, ti ritrovi accanto alla Clink Prison. Qui sorgeva una delle più antiche prigioni di Londra, risalente al millecentoquarantaquattro, appartenente al vescovo di Winchester, che aveva a Southwark il suo palazzo: sul muro vedi i resti di una grande finestra a rosa, che era della sala del banchetto. Si dice che dal nome della prigione venga l'espressione inglese in the clink, cioè in gattabuia.<br><br>
+E poco più in là, ormeggiata in un piccolo molo, c'è una nave: la Golden Hinde, una replica del galeone con cui Francis Drake fece il giro del mondo, tra il millecinquecentosettantasette e il millecinquecentottanta. È una replica, naturalmente, costruita negli anni settanta, ma è fatta a regola d'arte e ti dà l'idea di quanto fossero piccole quelle navi per attraversare il mondo.`,
+    deepen: [
+      { type: "link", title: "The Clink — Wikipedia", url: "https://en.wikipedia.org/wiki/The_Clink" }
+    ]
+  },
+  {
+    id: 9, ready: true,
+    name: "Shakespeare's Globe — il teatro rimesso in piedi",
+    desc: "Il teatro di Shakespeare, la scintilla del 1613 e l'americano che non mollò",
+    lat: 51.5081, lon: -0.0972,
+    audio: "audio/tappa7.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Shakespeare's_Globe,_London.jpg?width=1024",
+        caption: "Shakespeare's Globe", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ora per circa cinquecento metri camminerai sul Thames Path, il sentiero lungo il fiume, che a Bankside diventa una passeggiata bellissima. A un certo punto, davanti a te, compare una costruzione bianca e tonda, con il tetto di paglia: è Shakespeare's Globe, una ricostruzione del teatro per cui scrisse Shakespeare.<br><br>
+Il primo Globe fu costruito nel millecinquecentonovantanove dalla compagnia di Shakespeare, i Lord Chamberlain's Men. Il ventinove giugno del milleseicentotredici, durante una replica di Henry VIII, il cannone di scena che annunciava l'arrivo del re sparò un colpo: le scintille accesero il tetto di paglia, e in meno di un'ora il teatro bruciò fino a terra. Lo ricostruirono subito, con il tetto di tegole, finché i puritani non lo chiusero, e fu demolito nel milleseicentoquarantaquattro.<br><br>
+Il Globe che vedi oggi si deve all'ostinazione di un americano, l'attore e regista Sam Wanamaker, che negli anni cinquanta scoprì che a Londra non c'era quasi nulla a ricordare il teatro di Shakespeare. Nel millenovecentosettanta fondò la Shakespeare's Globe Trust, ci mise più di vent'anni a trovare i terreni e i fondi, e morì nel millenovecentonovantatré, prima di vederlo finito. Il nuovo teatro, inaugurato nel millenovecentonovantasette con Henry V, sorge a circa duecentotrenta metri da quello vero. Si recita ancora con la platea scoperta, in piedi, e il pubblico si bagna se piove.<br><br>
+Un consiglio per i vostri tempi. Il Globe è visitabile con una visita guidata, di mattina, e d'estate si recita, con il pubblico nel cortile, i groundlings, che pagavano un penny per stare in piedi. In inverno il teatro all'aperto di solito è fermo, ma il Sam Wanamaker Playhouse, la sala interna a lume di candela, in genere ha un programma anche a dicembre: se avete una serata libera, vale la pena controllare.`,
+    deepen: [
+      { type: "link", title: "Shakespeare's Globe — Wikipedia", url: "https://en.wikipedia.org/wiki/Shakespeare%27s_Globe" }
+    ]
+  },
+  {
+    id: 10, ready: true,
+    name: "Tate Modern — la centrale elettrica",
+    desc: "La ciminiera più alta di Londra che non voleva superare St Paul's",
+    lat: 51.5076, lon: -0.0994,
+    audio: "audio/tappa8.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Tate_Modern_London_June_2016.jpg?width=1024",
+        caption: "Tate Modern", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Dopo il Globe, a circa trecento metri, trovi l'edificio più imponente della riva sud: un grande parallelepipedo di mattoni con una ciminiera alta e quadrata. È la Tate Modern, e fino al millenovecentottantuno era una centrale elettrica, la Bankside Power Station.<br><br>
+La disegnò Giles Gilbert Scott, lo stesso della centrale di Battersea e, sì, anche della classica cabina telefonica rossa londinese. La costruirono in due fasi, tra il millenovecentoquarantasette e il millenovecentosessantatré. A Scott chiesero di fare in modo che la centrale non facesse concorrenza a St Paul's: così la fece bassa e orizzontale, con un'unica ciminiera alta novantanove metri, appena meno della cupola della cattedrale, che è lì davanti, dall'altra parte del fiume. La centrale chiuse nel millenovecentoottantuno, per il rincaro del petrolio, e rimase vuota per anni.<br><br>
+Poi arrivò l'idea di farne un museo. Nel millenovecentonovantaquattro la Tate scelse questo edificio, e il progetto degli svizzeri Herzog e de Meuron conservò quasi tutto: la ex sala turbine, lunga centocinquantadue metri e alta trentacinque, diventò la Turbine Hall, un enorme spazio vuoto in cui ogni anno un artista presenta un'installazione. Il museo aprì a maggio del duemila e nel primo anno ebbe cinque milioni e duecentocinquantamila visitatori, più del doppio delle tre Tate precedenti messe insieme. Se vi resta un'ora entrate: è gratis, e la Turbine Hall vale da sola. Altrimenti andiamo avanti.<br><br>
+E se volete qualche artista da cercare, ecco i grandi nomi della Turbine Hall. Nel duemila, per l'apertura, Louise Bourgeois installò un enorme ragno d'acciaio, Maman, alto più di nove metri. Nel duemilatre Olafur Eliasson costruì un sole artificiale, con un soffitto a specchio, The Weather Project, e i londinesi si sdraiavano a terra per ore a guardarsi riflessi. E salendo alla nuova ala, la Blavatnik Building, del duemilasedici, si arriva a una terrazza panoramica al decimo piano, gratuita, da cui si guarda St Paul's, il fiume e, dietro, tutta la City. Se vi resta tempo, vale la pena.`,
+    deepen: [
+      { type: "link", title: "Tate Modern — Wikipedia", url: "https://en.wikipedia.org/wiki/Tate_Modern" }
+    ]
+  },
+  {
+    id: 11, ready: true,
+    name: "Millennium Bridge — il ponte che ondeggiava",
+    desc: "Il blade of light di Foster, e il giorno in cui chiuse dopo due giorni",
+    lat: 51.51, lon: -0.0985,
+    audio: "audio/tappa9.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Millennium_Bridge_London_River_7327.jpg?width=1024",
+        caption: "Il Millennium Bridge e St Paul's", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Siamo sul Millennium Bridge, la passerella pedonale che collega la Tate a St Paul's. Fermati a metà e guarda davanti a te: la cupola è esattamente al centro, incorniciata dai sostegni del ponte. L'allineamento è voluto, e il ponte, disegnato da Norman Foster, è stato descritto dal suo autore come una lama di luce, blade of light.<br><br>
+Il ponte aprì il dieci giugno del duemila, con ritardo, e la folla accorse: si dice circa centosessantamila persone nei primi due giorni. Ma i pedoni, camminando insieme, facevano oscillare il ponte, e l'oscillazione aumentava mentre la gente cercava di compensarla. Il dodici giugno lo chiusero, e i londinesi lo ribattezzarono Wobbly Bridge, il ponte traballante. Per risolverlo ci vollero quasi due anni e circa cinque milioni di sterline di ammortizzatori; riaprì il ventisette febbraio del duemiladue, e da allora non oscilla più. Nel film Harry Potter e il Principe Mezzosangue lo fanno crollare i Mangiamorte: nella realtà, tranquilli.<br><br>
+E un'ultima curiosità, da guardare con gli occhi bassi. Sul pavimento del ponte c'è un'arte davvero particolare: l'artista Ben Wilson, il Chewing Gum Man, ha dipinto per anni minuscoli quadretti sui chewing gum schiacciati a terra, e se guardi in basso, ne trovi ancora qualcuno. Il ponte è lungo circa trecentoventicinque metri e largo quattro, e fu il primo nuovo attraversamento del Tamigi a Londra in cento anni.`,
+    deepen: [
+      { type: "link", title: "Millennium Bridge — Wikipedia", url: "https://en.wikipedia.org/wiki/Millennium_Bridge,_London" }
+    ]
+  },
+  {
+    id: 12, ready: true,
+    name: "St Paul's Cathedral — il capolavoro di Wren",
+    desc: "La cupola che sopravvisse al Blitz, e l'Evensong delle cinque",
+    lat: 51.5136, lon: -0.0985,
+    audio: "audio/tappa10.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/St_Paul's_Cathedral_Dome_from_One_New_Change_-_Square_Crop.jpg?width=800",
+        caption: "St Paul's Cathedral", credit: "Wikimedia Commons" },
+      { time: 114.38, url: "https://commons.wikimedia.org/wiki/Special:FilePath/200_years_of_the_ICBS_Evensong_at_St_Paul's_Cathedral_(28449156167).jpg?width=1024",
+        caption: "L'Evensong a St Paul's", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Eccoci arrivati. Sali la scalinata dal ponte e vedi in tutta la sua grandezza St Paul's Cathedral, la chiesa di Londra per eccellenza. Questa è la quinta cattedrale dedicata a Paolo su questo colle: la prima è del seicentoquattro, e la quarta bruciò nel Grande Incendio del milleseicentosessantasei.<br><br>
+A ricostruirla fu Christopher Wren, tra il milleseicentosettantacinque e il millesettecentodieci. La cupola è il simbolo dello skyline di Londra da trecento anni. Durante il Blitz, nella notte del ventinove dicembre del millenovecentoquaranta, la cattedrale sembrò destinata a bruciare: i volontari che salirono sul tetto a spegnere le bombe incendiarie la salvarono, e la fotografia della cupola circondata dal fumo divenne un simbolo della resistenza di Londra.<br><br>
+Un po' di storia di questa facciata. La cupola, alta circa centoundici metri, è una delle più grandi del mondo, ed è doppia: all'interno, quella che vedi dal basso, è più bassa; all'esterno, quella che si vede da lontano, è più alta e slanciata, e tra le due c'è un cono di mattoni che regge il peso. È un trucco di Wren: così la cupola ha una forma bella dentro e un profilo imponente fuori. Se salite, a circa trenta metri sotto la cupola trovate la Whispering Gallery, la galleria dei sussurri: se sussurri contro il muro, chi sta dall'altra parte, a una trentina di metri, ti sente.<br><br>
+E poi le persone. Nella cripta ci sono due grandi eroi nazionali: l'ammiraglio Horatio Nelson, morto a Trafalgar nel milleottocentocinque, e il duca di Wellington, il vincitore di Waterloo. Qui si sono tenuti i funerali di Winston Churchill, nel millenovecentosessantacinque, e il matrimonio di Carlo e Diana, il ventinove luglio del millenovecentottantuno. E per i fan del cinema: nel film Mary Poppins, sui gradini di St Paul's, c'è la vecchina che vende briciole per gli uccelli. È una scena di fantasia, girata in studio.<br><br>
+Se hai tempo, entra dentro: nella cripta c'è la tomba di Wren, con una frase scritta da suo figlio, in latino: Lector, si monumentum requiris, circumspice. Cioè: lettore, se cerchi il suo monumento, guardati intorno. Alle cinque c'è l'Evensong, il canto serale con il coro: è un rito vero, in cui si può entrare in silenzio e ascoltare, ed è il modo giusto di chiudere una giornata così. Buona serata, e buon canto.`,
+    deepen: [
+      { type: "link", title: "St Paul's Cathedral — Wikipedia", url: "https://en.wikipedia.org/wiki/St_Paul%27s_Cathedral" }
+    ]
+  }
+];
+
+// Percorso pedonale reale (OpenStreetMap, a piedi) — [lat, lon]
+const ROUTE_COORDS = [[51.516008, -0.081794], [51.516008, -0.081795], [51.516013, -0.081812], [51.516025, -0.081853], [51.516041, -0.081904], [51.516055, -0.081945], [51.51553, -0.082436], [51.515133, -0.082833], [51.51493, -0.083056], [51.514657, -0.083441], [51.514533, -0.083642], [51.514505, -0.083688], [51.514476, -0.083882], [51.514465, -0.083879], [51.514422, -0.083874], [51.514371, -0.083879], [51.51436, -0.083888], [51.514336, -0.083862], [51.514302, -0.083864], [51.51407, -0.083976], [51.513882, -0.084061], [51.513569, -0.084172], [51.513566, -0.084145], [51.513558, -0.084084], [51.513543, -0.083964], [51.513539, -0.083934], [51.513511, -0.083914], [51.513481, -0.083868], [51.513467, -0.083868], [51.513422, -0.083869], [51.513385, -0.083867], [51.513368, -0.083866], [51.513383, -0.083396], [51.513387, -0.083337], [51.513369, -0.083338], [51.513211, -0.083364], [51.5131, -0.083387], [51.513073, -0.083395], [51.512993, -0.083419], [51.512991, -0.08342], [51.512944, -0.083433], [51.512931, -0.083439], [51.512882, -0.083461], [51.512801, -0.083491], [51.512656, -0.083549], [51.512559, -0.08359], [51.51254, -0.083597], [51.512439, -0.083634], [51.512402, -0.083643], [51.512359, -0.083643], [51.512311, -0.083631], [51.512272, -0.083609], [51.512228, -0.083576], [51.512145, -0.083493], [51.512124, -0.083475], [51.512102, -0.083455], [51.512066, -0.083535], [51.512006, -0.083598], [51.511983, -0.083614], [51.511948, -0.083635], [51.511902, -0.08366], [51.511833, -0.083695], [51.511671, -0.083774], [51.511653, -0.083667], [51.511645, -0.08362], [51.511638, -0.083563], [51.511576, -0.083], [51.511547, -0.083004], [51.511534, -0.083006], [51.511246, -0.083049], [51.511102, -0.083068], [51.511039, -0.083079], [51.510945, -0.083106], [51.51066, -0.083193], [51.510656, -0.083194], [51.51065, -0.083196], [51.510594, -0.083213], [51.510518, -0.083241], [51.510511, -0.083195], [51.510504, -0.083169], [51.510497, -0.083112], [51.510399, -0.08282], [51.510357, -0.082695], [51.510346, -0.082666], [51.510337, -0.082649], [51.510104, -0.082008], [51.510058, -0.081881], [51.510053, -0.08187], [51.510044, -0.081843], [51.509801, -0.082044], [51.509747, -0.082089], [51.509726, -0.082107], [51.509735, -0.082164], [51.509698, -0.082191], [51.509735, -0.082164], [51.509726, -0.082107], [51.509747, -0.082089], [51.509801, -0.082044], [51.510044, -0.081843], [51.510034, -0.081812], [51.510029, -0.0818], [51.509894, -0.081423], [51.509676, -0.080815], [51.509599, -0.080593], [51.509555, -0.080496], [51.5095, -0.08048], [51.509488, -0.080459], [51.509477, -0.08044], [51.509467, -0.08042], [51.509461, -0.080409], [51.509448, -0.080386], [51.509435, -0.080363], [51.509422, -0.080338], [51.5094, -0.080297], [51.50938, -0.08026], [51.509346, -0.080247], [51.509356, -0.080221], [51.509369, -0.080183], [51.509458, -0.0799], [51.509297, -0.079665], [51.509052, -0.078957], [51.509015, -0.078865], [51.508997, -0.078817], [51.508943, -0.078658], [51.508932, -0.078627], [51.508651, -0.078827], [51.508514, -0.078927], [51.508486, -0.078919], [51.508464, -0.078912], [51.508354, -0.07873], [51.508263, -0.078794], [51.508225, -0.078823], [51.508219, -0.078798], [51.508206, -0.078812], [51.508171, -0.078673], [51.508155, -0.078683], [51.508119, -0.078702], [51.50809, -0.0787], [51.508065, -0.07869], [51.508022, -0.078667], [51.507872, -0.078726], [51.507817, -0.078748], [51.507692, -0.078556], [51.507665, -0.078447], [51.507656, -0.078414], [51.507535, -0.077966], [51.50746, -0.077682], [51.507238, -0.076741], [51.507193, -0.07647], [51.507007, -0.075413], [51.506879, -0.074825], [51.506866, -0.07474], [51.506847, -0.074647], [51.50684, -0.074609], [51.506788, -0.074371], [51.506785, -0.074362], [51.506782, -0.074348], [51.506717, -0.074383], [51.506724, -0.074401], [51.506759, -0.074523], [51.506781, -0.074619], [51.506727, -0.074661], [51.50672, -0.074627], [51.50662, -0.07473], [51.505948, -0.075186], [51.505966, -0.075278], [51.505956, -0.075332], [51.50594, -0.075372], [51.505912, -0.075394], [51.505877, -0.075393], [51.505847, -0.075369], [51.505818, -0.075278], [51.50552, -0.075477], [51.505267, -0.075647], [51.505285, -0.075722], [51.505242, -0.075754], [51.505223, -0.075795], [51.505193, -0.075823], [51.505156, -0.075809], [51.505135, -0.075746], [51.504335, -0.076262], [51.504347, -0.07631], [51.504321, -0.076331], [51.504331, -0.076369], [51.504351, -0.076443], [51.504396, -0.076416], [51.504424, -0.076399], [51.504744, -0.077529], [51.505, -0.078187], [51.505028, -0.078269], [51.505129, -0.078574], [51.505423, -0.079463], [51.505504, -0.079709], [51.505656, -0.080297], [51.505874, -0.081145], [51.505919, -0.081357], [51.505929, -0.081419], [51.505954, -0.081565], [51.50613, -0.082607], [51.506156, -0.082765], [51.506209, -0.083085], [51.506236, -0.083245], [51.506262, -0.083401], [51.506318, -0.083724], [51.506302, -0.083731], [51.506323, -0.083864], [51.50631, -0.083903], [51.506314, -0.083944], [51.506319, -0.083995], [51.506314, -0.083944], [51.50631, -0.083903], [51.506347, -0.083897], [51.50639, -0.084002], [51.506516, -0.084741], [51.50651, -0.085408], [51.506512, -0.085434], [51.506523, -0.08548], [51.506533, -0.085522], [51.506527, -0.08615], [51.506576, -0.086566], [51.506581, -0.086585], [51.506573, -0.08659], [51.506309, -0.086771], [51.506247, -0.086809], [51.50634, -0.087029], [51.506368, -0.08716], [51.506389, -0.087271], [51.506401, -0.08741], [51.506404, -0.087469], [51.506403, -0.087527], [51.506398, -0.087623], [51.506392, -0.087663], [51.50642, -0.08791], [51.506489, -0.088451], [51.506496, -0.088449], [51.506564, -0.088422], [51.50656, -0.088392], [51.506401, -0.08846], [51.506343, -0.088485], [51.506337, -0.088488], [51.506243, -0.088544], [51.506087, -0.08866], [51.506076, -0.088668], [51.505872, -0.088834], [51.505728, -0.088976], [51.505702, -0.089047], [51.505703, -0.089107], [51.50566, -0.089278], [51.505604, -0.089502], [51.505583, -0.089536], [51.505563, -0.090055], [51.505546, -0.090258], [51.505548, -0.090278], [51.505549, -0.090285], [51.505558, -0.090571], [51.505535, -0.09092], [51.505502, -0.091002], [51.505535, -0.09092], [51.505558, -0.090571], [51.505549, -0.090285], [51.505548, -0.090278], [51.505546, -0.090258], [51.505696, -0.090355], [51.505726, -0.090375], [51.505736, -0.090375], [51.505784, -0.090379], [51.505943, -0.090326], [51.505999, -0.090306], [51.506078, -0.090278], [51.506111, -0.090267], [51.506142, -0.090263], [51.506286, -0.090241], [51.506343, -0.090153], [51.506403, -0.09011], [51.50643, -0.090079], [51.506411, -0.090043], [51.506399, -0.090018], [51.506387, -0.089998], [51.50638, -0.089971], [51.506376, -0.089955], [51.506376, -0.089955], [51.50638, -0.089971], [51.506387, -0.089998], [51.506399, -0.090018], [51.506411, -0.090043], [51.50643, -0.090079], [51.506403, -0.09011], [51.506343, -0.090153], [51.506286, -0.090241], [51.506364, -0.090271], [51.506406, -0.09029], [51.506543, -0.090357], [51.506575, -0.090416], [51.506608, -0.090501], [51.506673, -0.090537], [51.506821, -0.090484], [51.506856, -0.090527], [51.506879, -0.090554], [51.506892, -0.090625], [51.506906, -0.090695], [51.506906, -0.09077], [51.506965, -0.091082], [51.507019, -0.091367], [51.507084, -0.091697], [51.50711, -0.091875], [51.507109, -0.091901], [51.507108, -0.091957], [51.507103, -0.092097], [51.507106, -0.092325], [51.50711, -0.092628], [51.507112, -0.092736], [51.507152, -0.092732], [51.507337, -0.092731], [51.507345, -0.092756], [51.507477, -0.093086], [51.507518, -0.093115], [51.507584, -0.093146], [51.507623, -0.093184], [51.507645, -0.093228], [51.507804, -0.093857], [51.507912, -0.094328], [51.507891, -0.094396], [51.507823, -0.094523], [51.507894, -0.094834], [51.507941, -0.094855], [51.508002, -0.094831], [51.508043, -0.094852], [51.508058, -0.094844], [51.50825, -0.095554], [51.508287, -0.095792], [51.508303, -0.095963], [51.508306, -0.096027], [51.508309, -0.096125], [51.508317, -0.096124], [51.508318, -0.096142], [51.508305, -0.09616], [51.508316, -0.096302], [51.508103, -0.09633], [51.508107, -0.096438], [51.508114, -0.096558], [51.508115, -0.096575], [51.508122, -0.096698], [51.508124, -0.096731], [51.508049, -0.096772], [51.508, -0.096854], [51.507951, -0.09703], [51.507956, -0.097211], [51.507951, -0.09703], [51.508, -0.096854], [51.508049, -0.096772], [51.508124, -0.096731], [51.508127, -0.096794], [51.508129, -0.096835], [51.508212, -0.096833], [51.508253, -0.096934], [51.508275, -0.096927], [51.508282, -0.096928], [51.508307, -0.096931], [51.50835, -0.096934], [51.508349, -0.096978], [51.50834, -0.097137], [51.508355, -0.097292], [51.508381, -0.097579], [51.508409, -0.097723], [51.508423, -0.098213], [51.50844, -0.098249], [51.508453, -0.098512], [51.508453, -0.098551], [51.508457, -0.098651], [51.50846, -0.098726], [51.508469, -0.098951], [51.508457, -0.099001], [51.508473, -0.099274], [51.507979, -0.099325], [51.507984, -0.09946], [51.507922, -0.099468], [51.507889, -0.099471], [51.507889, -0.099471], [51.507922, -0.099468], [51.507984, -0.09946], [51.507979, -0.099325], [51.508473, -0.099274], [51.508457, -0.099001], [51.508439, -0.098961], [51.508412, -0.09873], [51.508405, -0.098661], [51.5084, -0.098604], [51.508371, -0.098606], [51.508358, -0.098607], [51.50814, -0.09862], [51.508142, -0.098686], [51.508571, -0.098613], [51.508602, -0.09859], [51.509059, -0.098562], [51.51, -0.098498], [51.510329, -0.098476], [51.511057, -0.098431], [51.51109, -0.098429], [51.511259, -0.098413], [51.511525, -0.098388], [51.511848, -0.098352], [51.511872, -0.098349], [51.511899, -0.098346], [51.511938, -0.09834], [51.511978, -0.098334], [51.511983, -0.098333], [51.512008, -0.098331], [51.512038, -0.098329], [51.512058, -0.098328], [51.5121, -0.098323], [51.512146, -0.098318], [51.512164, -0.098316], [51.512212, -0.09831], [51.51226, -0.098305], [51.512296, -0.098272], [51.512342, -0.098269], [51.512409, -0.098266], [51.512442, -0.098264], [51.512459, -0.098264], [51.512478, -0.098263], [51.512532, -0.09826], [51.51256, -0.098258], [51.512576, -0.098258], [51.512587, -0.098257], [51.512656, -0.098254], [51.512694, -0.098252], [51.512711, -0.098251], [51.512723, -0.09825], [51.512817, -0.098246], [51.512853, -0.098244], [51.512874, -0.098243], [51.512909, -0.098241], [51.512924, -0.09824], [51.512989, -0.09827], [51.513118, -0.098273], [51.513134, -0.098325], [51.513158, -0.09837], [51.513188, -0.098405], [51.513213, -0.098422], [51.513222, -0.098429], [51.513239, -0.098433], [51.513284, -0.098437], [51.51333, -0.098441], [51.513345, -0.098437], [51.513383, -0.098471], [51.513414, -0.098485]];
+</script>
+<script src="../shared/app.js"></script>
+</body>
+</html>

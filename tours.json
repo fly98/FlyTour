@@ -576,5 +576,36 @@
     "lon": -0.1425,
     "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Buckingham_Palace%2C_London_-_April_2009.jpg?width=700",
     "url": "https://fly98.github.io/FlyTour/westminster/index.html"
+  },
+  {
+    "slug": "city",
+    "country": "Regno Unito",
+    "city": "Londra",
+    "audience": "personal",
+    "title": {
+      "it": "City e Bankside",
+      "en": "City e Bankside",
+      "es": "City e Bankside",
+      "fr": "City e Bankside",
+      "de": "City e Bankside",
+      "pt": "City e Bankside",
+      "zh": "City e Bankside"
+    },
+    "desc": {
+      "it": "Dalla vetta di Horizon 22 a St Paul's: la basilica romana sotto Leadenhall, il Tower Bridge, il mercato di mille anni, il Globe e la Tate Modern. Per venerdì, fino all'Evensong.",
+      "en": "Dalla vetta di Horizon 22 a St Paul's: la basilica romana sotto Leadenhall, il Tower Bridge, il mercato di mille anni, il Globe e la Tate Modern. Per venerdì, fino all'Evensong.",
+      "es": "Dalla vetta di Horizon 22 a St Paul's: la basilica romana sotto Leadenhall, il Tower Bridge, il mercato di mille anni, il Globe e la Tate Modern. Per venerdì, fino all'Evensong.",
+      "fr": "Dalla vetta di Horizon 22 a St Paul's: la basilica romana sotto Leadenhall, il Tower Bridge, il mercato di mille anni, il Globe e la Tate Modern. Per venerdì, fino all'Evensong.",
+      "de": "Dalla vetta di Horizon 22 a St Paul's: la basilica romana sotto Leadenhall, il Tower Bridge, il mercato di mille anni, il Globe e la Tate Modern. Per venerdì, fino all'Evensong.",
+      "pt": "Dalla vetta di Horizon 22 a St Paul's: la basilica romana sotto Leadenhall, il Tower Bridge, il mercato di mille anni, il Globe e la Tate Modern. Per venerdì, fino all'Evensong.",
+      "zh": "Dalla vetta di Horizon 22 a St Paul's: la basilica romana sotto Leadenhall, il Tower Bridge, il mercato di mille anni, il Globe e la Tate Modern. Per venerdì, fino all'Evensong."
+    },
+    "duration": "~3h (audio ~23 min)",
+    "distance": "5,2 km (lineare)",
+    "stops": 12,
+    "lat": 51.511,
+    "lon": -0.087,
+    "cover": "Tower_Bridge_London_Feb_2006.jpg?width=700",
+    "url": "https://fly98.github.io/FlyTour/city/index.html"
   }
 ]
