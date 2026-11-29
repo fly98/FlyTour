@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FlyTour">
+<meta name="theme-color" content="#2a2622">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png">
+<title>Westminster — Audioguida</title>
+<link href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="../index.html" class="back-link">← Tutti i percorsi</a>
+    <div class="eyebrow">Passeggiata narrata · ~3h · 5,5 km, lineare, a piedi</div>
+    <h1>Westminster e St James's</h1>
+    <p class="subtitle">Da Green Park al tunnel dei graffiti di Leake Street: palazzi di re, pellicani, il soffitto di Rubens, Downing Street, l'Abbazia, Big Ben e un tunnel di Banksy. Cammina, e ti racconto io.</p>
+  </header>
+
+  <div class="trail" id="trail"></div>
+
+  <div class="map-wrap"><div id="map"></div></div>
+
+  <div class="toggle-row">
+    <div class="toggle-label"><b>Riproduzione automatica</b><br>Parte da sola quando arrivi a una tappa</div>
+    <label class="switch">
+      <input type="checkbox" id="autoplayToggle" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="gps-status" id="gpsStatusRow" style="cursor:pointer;">
+    <div class="gps-dot" id="gpsDot"></div>
+    <span id="gpsText">Posizione non attiva — tocca "Attiva GPS" qui sotto</span>
+    <button class="reset-link" id="resetBtn">Ricomincia il giro</button>
+  </div>
+
+  <div id="gpsDebug" style="display:none; font-size:11px; opacity:0.6; padding:4px 20px 0; font-family:monospace; line-height:1.5;"></div>
+
+  <div class="stops" id="stops"></div>
+
+  <footer>Genera audio con Google Cloud TTS · fatto per camminarci sopra</footer>
+</div>
+
+<div class="arrival-overlay" id="arrivalOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Sei arrivato</div>
+    <div class="arrival-title" id="arrivalTitle">—</div>
+    <div class="arrival-actions">
+      <button class="btn btn-ghost" id="laterBtn">Più tardi</button>
+      <button class="btn btn-primary" id="playNowBtn">▶ Riproduci</button>
+    </div>
+  </div>
+</div>
+
+<div class="text-modal-overlay" id="textModalOverlay">
+  <div class="text-modal">
+    <div class="text-modal-header">
+      <div class="text-modal-title" id="textModalTitle">—</div>
+      <button class="text-modal-close" id="textModalClose">✕</button>
+    </div>
+    <div class="text-modal-body" id="textModalBody"></div>
+    <div class="yt-links" id="ytLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="ytLinksList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="arrival-overlay" id="endOverlay">
+  <div class="arrival-card">
+    <div class="arrival-eyebrow">Tappa completata</div>
+    <div class="arrival-title" id="endTitle">—</div>
+    <div class="yt-links" id="endYtLinks" style="display:none;">
+      <div class="yt-eyebrow">Approfondisci</div>
+      <div id="endYtLinksList"></div>
+    </div>
+    <div class="arrival-actions" style="margin-top:16px;">
+      <button class="btn btn-primary" id="endCloseBtn">Continua a camminare</button>
+    </div>
+  </div>
+</div>
+
+<div class="player" id="player">
+  <div class="photo-panel" id="photoPanel">
+    <img id="photoImg" src="" alt="">
+    <button class="player-close" id="playerCloseBtn">✕</button>
+    <div class="photo-caption" id="photoCaption"></div>
+  </div>
+  <div class="player-top">
+    <div class="player-name" id="playerName">—</div>
+  </div>
+  <div class="seek-row">
+    <span class="time-label" id="timeElapsed">0:00</span>
+    <input type="range" class="seek" id="seekBar" min="0" max="100" value="0" step="0.1">
+    <span class="time-label right" id="timeRemaining">-0:00</span>
+  </div>
+  <div class="transport">
+    <button class="skip-btn" id="backBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 19l-7-7 7-7M4 12h13a4 4 0 000-8"/></svg>
+      <span>15s</span>
+    </button>
+    <button class="play-btn" id="playPauseBtn" style="width:52px;height:52px;">
+      <svg viewBox="0 0 24 24" fill="#241a12" style="width:20px;height:20px;"><path id="playIcon" d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="skip-btn" id="fwdBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 5l7 7-7 7M20 12H7a4 4 0 010-8"/></svg>
+      <span>15s</span>
+    </button>
+  </div>
+  <audio id="audioEl" style="display:none;"></audio>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<script>
+// ---- Dati tappe: Westminster e St James's, Londra (12 tappe, lineare, a piedi, solo italiano) ----
+
+const STOPS = [
+  {
+    id: 1, ready: true,
+    name: "Green Park — il parco senza fiori",
+    desc: "Il più piccolo dei parchi reali e la leggenda dei fiori strappati",
+    lat: 51.5052, lon: -0.1425,
+    audio: "audio/tappa1.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Queen's_Walk_alongside_Green_Park_-_geograph.org.uk_-_2822929.jpg?width=1024",
+        caption: "Green Park", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Benvenuto a Westminster. Questa passeggiata va dai palazzi dei re ai palazzi del governo e finisce in un tunnel di graffiti: circa cinque chilometri e mezzo, quasi tutti in piano e in buona parte nel verde. Cominciamo da dove sei, Green Park, il più piccolo dei parchi reali. Ha una caratteristica rara: non ha aiuole di fiori. Il motivo, si racconta, è una storia di corna reali. Re Carlo Secondo coglieva fiori nel parco per un'altra donna. La regina, Caterina di Braganza, lo scoprì e fece togliere tutti i fiori. Quasi certamente non è vero, ma è una leggenda troppo bella per non raccontarla.<br><br>
+In realtà il parco lo crea Carlo Secondo intorno al milleseicentosessanta: voleva poter camminare da Hyde Park a St James's Park restando sempre su terreno reale, e lo chiamò Upper St James's Park. Era un prato isolato, usato per la caccia e, pare, anche per i duelli. Nel Settecento ci facevano i fuochi d'artificio per le feste reali. Il viale che stai per prendere, Queen's Walk, fu fatto per la regina Carolina, moglie di Giorgio Secondo. Adesso scendi per circa seicento metri, fino al primo palazzo di re della passeggiata, St James's Palace.`,
+    deepen: [
+      { type: "link", title: "Green Park — Wikipedia", url: "https://en.wikipedia.org/wiki/Green_Park" }
+    ]
+  },
+  {
+    id: 2, ready: true,
+    name: "St James's Palace — il palazzo che non è la casa del re",
+    desc: "Enrico Ottavo, la Court of St James's e l'ultima notte di Carlo Primo",
+    lat: 51.50453, lon: -0.13776,
+    audio: "audio/tappa2.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/St_James's_Palace_gatehouse_2025-09-28.jpg?width=1024",
+        caption: "Il portone di St James's Palace", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Questo edificio di mattoni rossi con il portone a torrette è St James's Palace. Se ti aspettavi la casa del re, sbagli indirizzo: il sovrano abita altrove. Eppure questo è ancora, formalmente, il palazzo reale più importante. Lo fece costruire Enrico Ottavo tra il millecinquecentotrentuno e il millecinquecentotrentasei, sul terreno di un vecchio lebbrosario dedicato a san Giacomo il Minore. Da lì viene il nome.<br><br>
+Per più di tre secoli i sovrani hanno vissuto qui, soprattutto dopo che nel milleseicentonovantotto un incendio distrusse Whitehall Palace, la grande residenza reale che incontreremo tra poco. E qui nasce un'abitudine che dura ancora: ambasciatori e alti commissari che arrivano in Gran Bretagna sono accreditati presso la Court of St James's, la corte di St James. Con la esse in più, James's, non James. Però oggi gli ambasciatori li ricevono a Buckingham Palace: il nome è rimasto, il luogo no.<br><br>
+Del palazzo di Enrico Ottavo resta poco: soprattutto il portone che vedi. Nel milleottocentonove un incendio distrusse una parte dell'edificio. Nella Chapel Royal, nel milleottocentoquaranta, la giovane regina Vittoria sposò il principe Alberto.<br><br>
+Tra le storie di questo palazzo, ne scelgo due. Nel millecinquecentocinquantotto qui morì la regina Maria Prima, la figlia di Enrico Ottavo che passò alla storia come Bloody Mary. E si dice che Elisabetta Prima, nel millecinquecentoottantotto, abbia passato qui la notte mentre aspettava notizie dall'Armada spagnola che risaliva la Manica.<br><br>
+E qui c'è una storia che ci accompagnerà per tutta la passeggiata. La notte prima della sua esecuzione, quella tra il ventinove e il trenta gennaio del milleseicentoquarantanove, re Carlo Primo la passò proprio in questo palazzo. La mattina del trenta ricevette la comunione nella cappella, poi attraversò a piedi il parco che stiamo per vedere, fino a Whitehall. Il suo ultimo cammino è più o meno il nostro, e finisce in un edificio di cui ti parlo tra poco. Adesso scendi lungo The Mall, per circa ottocento metri, fino al palazzo del re.`,
+    deepen: [
+      { type: "link", title: "St James's Palace — Wikipedia", url: "https://en.wikipedia.org/wiki/St_James%27s_Palace" }
+    ]
+  },
+  {
+    id: 3, ready: true,
+    name: "Buckingham Palace — la casa che diventò reggia",
+    desc: "Dal duca di Buckingham a Giorgio Quarto, e il Marble Arch che è emigrato",
+    lat: 51.5019, lon: -0.1409,
+    audio: "audio/tappa3.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Buckingham_Palace,_London_-_April_2009.jpg?width=1024",
+        caption: "Buckingham Palace", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Eccolo, Buckingham Palace, con il balcone dove si affacciano i reali. Sorprendentemente, per gran parte della storia della monarchia questa non è stata la casa del re: è la residenza ufficiale dei sovrani soltanto dal milleottocentotrentasette, quando ci si trasferì la giovane regina Vittoria. Prima, per oltre tre secoli, il posto del re era St James's, dove siamo appena stati.<br><br>
+La storia comincia come una casa privata. All'inizio del Settecento il duca di Buckingham si fa costruire qui una residenza, Buckingham House. Nel millesettecentosessantuno Giorgio Terzo la compra per ventunomila sterline, per la moglie, la regina Carlotta, che voleva una casa di famiglia vicino a St James's. La chiamano Queen's House. Qui nascono quattordici dei quindici figli di Giorgio e Carlotta.<br><br>
+Per la cronaca: tre sovrani sono nati in questo palazzo, quando era ancora Buckingham House. Il primo è Guglielmo Quarto, nel millesettecentosessantaquattro. Poi Edoardo Settimo. E il terzo è l'attuale re, Carlo Terzo. Oggi il palazzo ha settecentosettantacinque stanze.<br><br>
+Il palazzo vero nasce con il figlio, Giorgio Quarto, che sale al trono nel milleottocentoventi e vuole una reggia. Affida i lavori a John Nash, che raddoppia l'edificio e costruisce un arco trionfale come ingresso d'onore dal Mall. Ma i costi esplodono, il progetto diventa un disastro di immagine, e Giorgio muore prima di vederlo finito.<br><br>
+E l'arco? Nel milleottocentoquarantasette fu smontato, perché serviva spazio per una quarta ala, e rimontato nell'angolo nord-est di Hyde Park. È il Marble Arch: lo conosci già, è il pezzo di Buckingham Palace che ha cambiato casa.<br><br>
+Vittoria si trasferì qui nel milleottocentotrentasette, ma si accorse presto che il palazzo era troppo piccolo per una famiglia che cresceva e per ricevere i capi di stato. Ecco perché la facciata che hai davanti, la quarta ala, è un'aggiunta. E il balcone? La prima apparizione ufficiale dei reali, che sia registrata, fu nel milleottocentocinquantuno, per l'apertura della Great Exhibition.<br><br>
+Un dettaglio per orientarti: quando in cima sventola lo stendardo reale, il sovrano è in casa. Se c'è la Union Jack, non c'è. Il cambio della guardia, d'inverno, non è ogni giorno, ma a giorni alterni. Ora entra nel parco: circa novecento metri, fino al ponte del laghetto, in St James's Park.`,
+    deepen: [
+      { type: "link", title: "Buckingham Palace — Wikipedia", url: "https://en.wikipedia.org/wiki/Buckingham_Palace" }
+    ]
+  },
+  {
+    id: 4, ready: true,
+    name: "St James's Park — i pellicani del re",
+    desc: "Animali esotici, un canale diventato lago e un regalo dell'ambasciatore russo",
+    lat: 51.5021, lon: -0.1318,
+    audio: "audio/tappa4.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Autumn_and_the_Blue_Bridge_(24099524087).jpg?width=1024",
+        caption: "Il lago di St James's Park", credit: "Wikimedia Commons" },
+      { time: 74.91, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Pelicans_in_St_James's_Park,_London.jpg?width=1024",
+        caption: "I pellicani di St James's Park", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Sei sul ponte del laghetto di St James's Park, il Blue Bridge. Guardando a ovest hai Buckingham Palace tra gli alberi; guardando a est, i tetti di Whitehall. Questo parco è uno dei più antichi di Londra, e anche la sua storia ha qualcosa di strano.<br><br>
+Fu Enrico Ottavo a recintarlo, per avere un parco di caccia vicino al nuovo palazzo. All'inizio del Seicento Giacomo Primo ci mise una collezione di animali esotici: cammelli, coccodrilli, perfino un elefante. Anche suo figlio Carlo Primo teneva qui delle voliere. Per questo la strada che costeggia il parco a sud si chiama ancora Birdcage Walk: il viale della gabbia degli uccelli.<br><br>
+Poi arriva Carlo Secondo, tornato dall'esilio in Francia nel milleseicentosessanta. Aveva visto i giardini dei re francesi e ne voleva uno uguale: rifece il parco in stile formale, con un lungo canale rettilineo. Il parco era già stato aperto al pubblico da Cromwell, e Carlo Secondo continuò a lasciarlo aperto: ci passeggiava e chiacchierava con i sudditi, dando da mangiare alle anatre. Il canale, nell'Ottocento, fu trasformato in questo lago dalle forme naturali. La parte orientale fu interrata, per fare Horse Guards Parade.<br><br>
+E poi ci sono loro, i pellicani. Vivono qui dal milleseicentosessantaquattro, quando l'ambasciatore russo ne regalò due a Carlo Secondo, che amava gli uccelli esotici. Da allora ne sono passati più di quaranta. Quelli di oggi arrivano in parte dallo zoo di Praga. Vivono sull'isoletta lì accanto, Duck Island, e ogni giorno ricevono pesce fresco, di solito tra le due e mezza e le tre del pomeriggio. Il cottage che sembra una casa di fiaba, sull'isola, è del milleottocentotrentasette e fu costruito per il guardiano degli uccelli.<br><br>
+C'è anche una storia diplomatica, che racconta Country Life. A un certo punto un ambasciatore americano, vedendo i pellicani russi, ne fece portare dagli Stati Uniti. Ma i pellicani americani non andarono d'accordo con i russi, e non prosperavano: pare che l'ambasciata americana sospettasse addirittura un sabotaggio dei sovietici. La faccenda, a quanto si dice, fu risolta con molta diplomazia. Ora attraversa il parco verso est, quasi cinquecento metri, fino a Horse Guards.`,
+    deepen: [
+      { type: "link", title: "St James's Park — Wikipedia", url: "https://en.wikipedia.org/wiki/St_James%27s_Park" }
+    ]
+  },
+  {
+    id: 5, ready: true,
+    name: "Horse Guards — l'ora segnata in nero",
+    desc: "Il piazzale che era un canale, e un puntino nero sul quadrante",
+    lat: 51.5047, lon: -0.1283,
+    audio: "audio/tappa5.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Horse_Guards_Parade.jpg?width=1024",
+        caption: "Horse Guards", credit: "Wikimedia Commons" },
+      { time: 22.82, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Horse_Guards_clock.jpg?width=1024",
+        caption: "La torre dell'orologio di Horse Guards", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Sei a Horse Guards. Il grande piazzale dietro l'arco, Horse Guards Parade, è la parte del canale di Carlo Secondo che fu interrata: oggi ci si tengono le cerimonie militari, come la parata per il compleanno del sovrano, il Trooping the Colour. All'ingresso vedi i soldati a cavallo del King's Life Guard, fermi come statue. Si possono fotografare, ma da lontano.<br><br>
+Ora guarda la torre dell'orologio, sopra l'arco. Sul quadrante, accanto al numero due, c'è un piccolo segno nero. Si dice che ricordi l'ora in cui fu giustiziato Carlo Primo, qui di fronte: le due del pomeriggio. Andiamo a vedere il posto. Esci su Whitehall, gira a destra, e fai circa duecentocinquanta metri.`,
+    deepen: [
+      { type: "link", title: "Horse Guards, Westminster — Wikipedia", url: "https://en.wikipedia.org/wiki/Horse_Guards_Parade" }
+    ]
+  },
+  {
+    id: 6, ready: true,
+    name: "Banqueting House — il soffitto di Rubens e l'ultimo giorno di un re",
+    desc: "L'unico pezzo rimasto del palazzo di Whitehall, e il luogo dell'esecuzione di Carlo Primo",
+    lat: 51.5041, lon: -0.126,
+    audio: "audio/tappa6.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Banqueting_House_from_Whitehall_north.jpg?width=1024",
+        caption: "La Banqueting House", credit: "Wikimedia Commons" },
+      { time: 24.86, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Banqueting_House_in_the_Palace_of_Whitehall_with_ceiling_paintings_by_Rubens,_London._(16402125117).jpg?width=1024",
+        caption: "Il soffitto di Rubens", credit: "Wikimedia Commons" },
+      { time: 48.25, url: "https://commons.wikimedia.org/wiki/Special:FilePath/The_Execution_of_Charles_I.jpg?width=1024",
+        caption: "L'esecuzione di Carlo Primo", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Questo edificio di pietra chiara, elegante e un po' fuori posto tra i palazzi del governo, è la Banqueting House. Disegnata da Inigo Jones, serviva per le feste di corte e per le masques, spettacoli sfarzosi con musica, danze e costumi. È l'unica parte rimasta di Whitehall Palace, l'enorme residenza reale, che bruciò quasi tutta in un incendio nel milleseicentonovantotto.<br><br>
+Dentro c'è un tesoro: nove dipinti sul soffitto di Rubens, commissionati da Carlo Primo in onore del padre, Giacomo Primo, e installati nel milleseicentotrentasei. È l'unico ciclo di soffitto di Rubens ancora al suo posto originale. Rubens era un grande pittore ma anche un diplomatico. Per proteggere le tele dal fumo e dalle torce, Carlo Primo vietò di fare qui le masques.<br><br>
+E poi arriva il trenta gennaio del milleseicentoquarantanove. Carlo Primo ha perso la guerra civile contro il Parlamento, ed è stato condannato per tradimento. Quella mattina lascia St James's, attraversa il parco ed entra in questo edificio. Cammina sotto il soffitto che aveva commissionato, poi esce da una finestra, nel punto dove una targa lo ricorda, su un palco costruito in strada, proprio qui davanti. Fu decapitato con un solo colpo. Erano passati soltanto tredici anni da quando le tele di Rubens erano state montate.<br><br>
+Una curiosità sotto i piedi: sotto la grande sala c'è la cantina, l'undercroft, che Inigo Jones disegnò come una specie di bar privato per il re e per i suoi amici più stretti. La sala di sopra era per le feste ufficiali, quella di sotto per bere in santa pace.<br><br>
+Sopra l'ingresso c'è un busto in piombo del re decapitato, in una nicchia. E quando la monarchia fu restaurata, con Carlo Secondo, la Banqueting House diventò una specie di santuario realista. Ora fai centocinquanta metri verso sud, fino a una strada chiusa da un cancello.`,
+    deepen: [
+      { type: "link", title: "Banqueting House — Wikipedia", url: "https://en.wikipedia.org/wiki/Banqueting_House,_Whitehall" }
+    ]
+  },
+  {
+    id: 7, ready: true,
+    name: "Downing Street — la porta nera",
+    desc: "Dalla casa di un certo signor Chicken alla residenza dei primi ministri",
+    lat: 51.503, lon: -0.1265,
+    audio: "audio/tappa7.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Downing_Street_through_the_gates.jpg?width=1024",
+        caption: "Downing Street", credit: "Wikimedia Commons" },
+      { time: 56.17, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Larry_the_cat_sat_on_the_steps_on_Downing_St.jpg?width=1024",
+        caption: "Larry, il gatto di Downing Street", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Questo cancello nero chiude una delle strade più famose del mondo, Downing Street. Non si può entrare, ma dal cancello si intravede, in fondo a destra, la porta nera del numero dieci. La strada prende il nome da Sir George Downing, che nel Seicento era una specie di capo delle spie di Cromwell: lo chiamavano Scoutmaster General.<br><br>
+Il numero dieci era una casa come le altre, e l'ultimo inquilino privato, dicono, si chiamava mister Chicken: non si sa altro di lui. Nel millesettecentotrentadue il re Giorgio Secondo offrì la casa a Robert Walpole, considerato il primo primo ministro. Walpole accettò a una condizione: che il dono fosse per il titolo di Primo Lord del Tesoro e non per lui. Ancora oggi quel titolo, First Lord of the Treasury, è inciso sulla cassetta delle lettere. Walpole entrò il ventidue settembre del millesettecentotrentacinque.<br><br>
+Due cose che sorprendono. All'epoca era il numero cinque: la numerazione cambiò nel millesettecentosettantanove. E i mattoni neri sono in realtà gialli: due secoli di fuliggine li avevano anneriti, e quando negli anni Sessanta li pulirono, li dipinsero di nero per mantenere l'aspetto che tutti conoscevano. La porta, nel millenovecentootto, fu dipinta di verde per volere di un primo ministro, e poi tornò nera. Dopo un attacco dell'IRA con i mortai, nel millenovecentonovantuno, la porta di legno fu sostituita da una in acciaio. E dal duemilaundici ci abita Larry, un gatto con il titolo ufficiale di Chief Mouser, capo cacciatore di topi. Adesso scendi lungo Whitehall, circa cinquecento metri, fino alla piazza del Parlamento.`,
+    deepen: [
+      { type: "link", title: "10 Downing Street — Wikipedia", url: "https://en.wikipedia.org/wiki/10_Downing_Street" }
+    ]
+  },
+  {
+    id: 8, ready: true,
+    name: "Westminster Abbey — mille anni di incoronazioni",
+    desc: "Da Edoardo il Confessore a Poets' Corner e al Milite Ignoto",
+    lat: 51.4996, lon: -0.1275,
+    audio: "audio/tappa8.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/West_Front,_Westminster_Abbey_-_geograph.org.uk_-_2499793.jpg?width=1024",
+        caption: "Westminster Abbey", credit: "Wikimedia Commons" },
+      { time: 84.86, url: "https://commons.wikimedia.org/wiki/Special:FilePath/View_of_Poets'_Corner_in_Westminster_Abbey_03.jpg?width=1024",
+        caption: "Poets' Corner", credit: "Wikimedia Commons" },
+      { time: 121.5, url: "https://commons.wikimedia.org/wiki/Special:FilePath/View_of_the_Grave_of_the_Unknown_Warrior_in_the_nave_of_Westminster_Abbey_-_geograph.org.uk_-_6305030.jpg?width=1024",
+        caption: "La tomba del Milite Ignoto", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Davanti a te hai Westminster Abbey. Il nome, minster, vuol dire chiesa di monastero, e west, ovest, la distingue da St Paul's, che sta a est, nella City. Se vuoi entrare, ti serve un biglietto e un po' di tempo, ma anche solo da fuori si capisce che non è una chiesa qualsiasi.<br><br>
+La storia comincia con il re Edoardo il Confessore, che tra il millequarantadue e il millecinquantadue ricostruì qui un monastero, per farne la chiesa dove essere sepolto. Fu consacrata il ventotto dicembre del millesessantacinque, circa una settimana prima della morte del re, il cinque gennaio del millesessantasei. Edoardo fu sepolto qui.<br><br>
+E pochi mesi dopo, il giorno di Natale del millesessantasei, Guglielmo il Conquistatore fu incoronato in questa chiesa. Da allora, ogni sovrano inglese e britannico è stato incoronato qui, tranne due che non furono mai incoronati: Edoardo Quinto, uno dei principi scomparsi nella Torre, ed Edoardo Ottavo, che abdicò. Qui si sono celebrati anche almeno sedici matrimoni reali dal millecento in poi.<br><br>
+Il grande edificio gotico che vedi non è quello di Edoardo. Nel Duecento Enrico Terzo fece demolire la chiesa antica e la ricostruì in stile gotico, per farne un santuario al re santo. Fu consacrata il tredici ottobre del milleduecentosessantanove.<br><br>
+Dentro riposano più di tremilatrecento persone: re e regine, ma anche scienziati, scrittori, primi ministri. Nel Poets' Corner ci sono le tombe e i monumenti di più di cento scrittori: il primo poeta sepolto fu Geoffrey Chaucer, nel milletrecento, e poi Dickens, Jane Austen, le sorelle Brontë.<br><br>
+Tra i sepolti ci sono anche Elisabetta Prima, Isaac Newton, Charles Darwin e, con le sue ceneri, Stephen Hawking. In una chiesa sola, in pratica, riposa gran parte della storia d'Inghilterra, e quasi tutta quella delle incoronazioni.<br><br>
+Vicino al portone ovest, per terra, c'è la tomba del Milite Ignoto: un soldato senza nome portato dalla Francia e sepolto l'undici novembre del millenovecentoventi. I capi di stato in visita ufficiale, di solito, ci portano una corona di fiori. Adesso, trecento metri verso la torre più famosa.`,
+    deepen: [
+      { type: "link", title: "Westminster Abbey — Wikipedia", url: "https://en.wikipedia.org/wiki/Westminster_Abbey" }
+    ]
+  },
+  {
+    id: 9, ready: true,
+    name: "Big Ben — la torre, la campana e un incendio",
+    desc: "Perché si chiama così, perché si è incrinata, e chi l'ha disegnata",
+    lat: 51.5007, lon: -0.1246,
+    audio: "audio/tappa9.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Big_Ben_at_sunset_-_2014-10-27_17-30.jpg?width=1024",
+        caption: "La Elizabeth Tower", credit: "Wikimedia Commons" },
+      { time: 24.83, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Turner-The_Burning_of_the_Houses_of_Lords_and_Commons.jpg?width=1024",
+        caption: "L'incendio del Parlamento, dipinto da Turner", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Alza lo sguardo: quella è la Elizabeth Tower, ma tutti la chiamano Big Ben. A rigore, Big Ben è la campana, non la torre: la Great Bell, che pesa circa tredici tonnellate e mezzo. Fino al duemiladodici la torre si chiamava semplicemente Clock Tower, torre dell'orologio, e fu ribattezzata Elizabeth Tower per il Giubileo di diamante della regina Elisabetta Seconda.<br><br>
+Perché c'è una torre? Per colpa di un incendio. La notte del sedici ottobre del milleottocentotrentaquattro il vecchio Palazzo di Westminster bruciò quasi tutto: restarono Westminster Hall e pochi altri frammenti. Si organizzò un concorso, arrivarono novantasette progetti e vinse Charles Barry, con un palazzo in stile neogotico. Nel suo progetto la torre non c'era: la aggiunse nel milleottocentotrentasei, e il disegno, in realtà, è di Augustus Pugin. Pugin scrisse a un amico che non aveva mai lavorato tanto in vita sua, ma che il risultato era bellissimo.<br><br>
+L'orologio, il Great Clock, fu avviato il trentuno maggio del milleottocentocinquantanove. La campana cominciò a suonare l'undici luglio. Ma la campana ha una storia di crepe. La prima, fusa a Stockton nel milleottocentocinquantasei, si crepò durante le prove, nel cortile del palazzo. Ne fusero una seconda, ma si crepò anche quella, e per quattro anni la campana rimase muta. Nel milleottocentosessantatré fu rimessa in funzione girandola di un quarto di giro e mettendo un martello più leggero. Suona così ancora oggi.<br><br>
+E perché Big Ben? Nessuno lo sa con certezza. Ci sono due teorie. La più probabile: Sir Benjamin Hall, il commissario ai lavori, un uomo altissimo, il cui nome è inciso sulla campana. La seconda: Ben Caunt, un campione dei pesi massimi di boxe di quegli anni. Per dire quanto sia incerta la cosa.<br><br>
+Qualche numero: la torre è alta più di novantasei metri, e in cima ci sono trecentotrentaquattro gradini. Se di sera vedi una luce accesa sopra il quadrante, è la Ayrton Light: vuol dire che il Parlamento è in seduta. Ora attraversa il Westminster Bridge: poco meno di duecento metri, fino a metà.`,
+    deepen: [
+      { type: "link", title: "Big Ben — Wikipedia", url: "https://en.wikipedia.org/wiki/Big_Ben" }
+    ]
+  },
+  {
+    id: 10, ready: true,
+    name: "Westminster Bridge — il ponte verde",
+    desc: "La veduta classica del Parlamento, e una poesia dell'alba",
+    lat: 51.5008, lon: -0.1222,
+    audio: "audio/tappa10.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Westminster_Bridge_and_the_Houses_of_Parliament_-_geograph.org.uk_-_6873619.jpg?width=1024",
+        caption: "Westminster Bridge", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Sei a metà del Westminster Bridge. Voltati: è la veduta classica del Parlamento con la torre. Il ponte è verde, come le panche della Camera dei Comuni, mentre il Lambeth Bridge, più a monte, è rosso, come quelle della Camera dei Lord. Il ponte di oggi è del milleottocentosessantadue, ma ne esisteva uno più antico, e ci passò, nel milleottocentodue, il poeta William Wordsworth. Scrisse un sonetto che comincia più o meno così: la Terra non ha niente di più bello da mostrare. Parlava di Londra all'alba, quando la città, senza fumo, gli sembrava perfetta. Adesso gira a sinistra lungo il fiume: cinquecento metri, fino alla ruota.`,
+    deepen: [
+      { type: "link", title: "Westminster Bridge — Wikipedia", url: "https://en.wikipedia.org/wiki/Westminster_Bridge" }
+    ]
+  },
+  {
+    id: 11, ready: true,
+    name: "London Eye — la ruota che doveva durare cinque anni",
+    desc: "Un monumento temporaneo del Duemila, diventato permanente",
+    lat: 51.5033, lon: -0.1197,
+    audio: "audio/tappa11.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/London,_London_Eye_--_2016_--_4625.jpg?width=1024",
+        caption: "Il London Eye", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Ecco il London Eye. Nasce nel millenovecentonovantatré come idea di due architetti, marito e moglie, David Marks e Julia Barfield, che partecipavano a un concorso per un monumento temporaneo per il nuovo millennio. Doveva restare solo cinque anni, e poi essere smontata. È alta centotrentacinque metri e, quando aprì al pubblico, il nove marzo del Duemila, era la ruota panoramica più alta del mondo, un record che tenne fino al duemilasei. Tony Blair l'aveva inaugurata il trentuno dicembre del millenovecentonovantanove, ma per problemi tecnici i passeggeri salirono solo mesi dopo.<br><br>
+Le capsule sono trentadue, una per ogni quartiere di Londra, ma sono numerate da uno a trentatré, perché si salta il tredici, per scaramanzia. Ognuna pesa dieci tonnellate e può portare venticinque persone. Il giro dura circa mezz'ora. Il permesso, nato per cinque anni, fu prolungato per il grande successo, e oggi la ruota è un monumento permanente. Adesso il tratto finale, quasi novecento metri, fino a un tunnel: segui le indicazioni per Waterloo.`,
+    deepen: [
+      { type: "link", title: "London Eye — Wikipedia", url: "https://en.wikipedia.org/wiki/London_Eye" }
+    ]
+  },
+  {
+    id: 12, ready: true,
+    name: "Leake Street — il tunnel dei graffiti",
+    desc: "La strada dell'Eurostar che Banksy trasformò in una galleria",
+    lat: 51.5013, lon: -0.1147,
+    audio: "audio/tappa12.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Leake_Street_Graffiti_Tunnel_Looking_North.jpg?width=1024",
+        caption: "Il tunnel di Leake Street", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Fine della passeggiata, e un cambio di atmosfera totale. Scendi nel tunnel: è Leake Street, sotto i binari di Waterloo. Lungo circa trecento metri, è coperto di graffiti dalle pareti al soffitto, e qui, a differenza del resto della città, dipingere è consentito.<br><br>
+Il tunnel era la strada di accesso dei treni Eurostar, quando il terminal internazionale era a Waterloo. Nel duemilasette l'Eurostar si spostò a St Pancras, e il tunnel rimase un passaggio umido e dimenticato. Poi, tra il tre e il cinque maggio del duemilaotto, Banksy lo occupò con il Cans Festival: invitò artisti dello stencil da tutto il mondo a dipingere le pareti, con una sola condizione, raccontano: non cancellare il lavoro degli altri. Il nome è un gioco di parole: Cans come il festival del cinema di Cannes, e come le bombolette spray.<br><br>
+Pochi mesi dopo, il quattordici novembre del duemilaotto, la proprietà passò dall'Eurostar a Network Rail e il tunnel fu chiuso al traffico, aperto solo ai pedoni. Oggi la regola di Banksy si è rovesciata: i dipinti si coprono di continuo, e un'opera può durare pochi giorni. E chi dipinge, qui, accetta che le immagini possano essere usate dal proprietario senza compenso.<br><br>
+Cammina fino in fondo: quello che vedi tu non lo vedrà nessun altro, perché cambia ogni giorno. Qui finisce il giro. Sopra la tua testa c'è la stazione di Waterloo, con la metropolitana: se hai ancora energie, puoi tornare a piedi lungo il fiume, ma da qui in poi non ti racconto più niente. Buona strada.`,
+    deepen: [
+      { type: "link", title: "Leake Street — Wikipedia", url: "https://en.wikipedia.org/wiki/Leake_Street" }
+    ]
+  }
+];
+
+// Percorso pedonale reale (OpenStreetMap, a piedi) — [lat, lon]
+const ROUTE_COORDS = [[51.505232, -0.142039], [51.505856, -0.14215], [51.506271, -0.142243], [51.506276, -0.142217], [51.506287, -0.142196], [51.506302, -0.142181], [51.506318, -0.142175], [51.506335, -0.142177], [51.506342, -0.142182], [51.506359, -0.142138], [51.506437, -0.14193], [51.506265, -0.141787], [51.506003, -0.141588], [51.505613, -0.141309], [51.505647, -0.141214], [51.505689, -0.141097], [51.505701, -0.140964], [51.505703, -0.140958], [51.505784, -0.140717], [51.505787, -0.140706], [51.505798, -0.140673], [51.505667, -0.140545], [51.505629, -0.140563], [51.505585, -0.140512], [51.505568, -0.140482], [51.505556, -0.140425], [51.50551, -0.140387], [51.505466, -0.140341], [51.505475, -0.140317], [51.505464, -0.140306], [51.505584, -0.140036], [51.505736, -0.139671], [51.50572, -0.139653], [51.505733, -0.139627], [51.506026, -0.138976], [51.506026, -0.138962], [51.505988, -0.138917], [51.505703, -0.13862], [51.505689, -0.138619], [51.50568, -0.138609], [51.505648, -0.138574], [51.505644, -0.138569], [51.50563, -0.138553], [51.505266, -0.138237], [51.505063, -0.138056], [51.505057, -0.138032], [51.505041, -0.137963], [51.505027, -0.137966], [51.504981, -0.137995], [51.504945, -0.138054], [51.504901, -0.138159], [51.504945, -0.138054], [51.504981, -0.137995], [51.505027, -0.137966], [51.505041, -0.137963], [51.505057, -0.138032], [51.505063, -0.138056], [51.505266, -0.138237], [51.50563, -0.138553], [51.505644, -0.138569], [51.505648, -0.138574], [51.50568, -0.138609], [51.505689, -0.138619], [51.505678, -0.138628], [51.505268, -0.139639], [51.505263, -0.139655], [51.505235, -0.139632], [51.504905, -0.139349], [51.504737, -0.139195], [51.504729, -0.139193], [51.504721, -0.139202], [51.504674, -0.139335], [51.504672, -0.139352], [51.504672, -0.13937], [51.504673, -0.139401], [51.504671, -0.13941], [51.504616, -0.139596], [51.5045, -0.139852], [51.504468, -0.13992], [51.504407, -0.140078], [51.504325, -0.1403], [51.504291, -0.140394], [51.503869, -0.139967], [51.503496, -0.140769], [51.503416, -0.140938], [51.503261, -0.141338], [51.503124, -0.141602], [51.503013, -0.141869], [51.502769, -0.141916], [51.502527, -0.141963], [51.502332, -0.141912], [51.502305, -0.14192], [51.502272, -0.141929], [51.502257, -0.141935], [51.502182, -0.14194], [51.502132, -0.141942], [51.502107, -0.141946], [51.502103, -0.141869], [51.502101, -0.141829], [51.501938, -0.141649], [51.501921, -0.14163], [51.501903, -0.141612], [51.501603, -0.141288], [51.501573, -0.141257], [51.501683, -0.140971], [51.501695, -0.140941], [51.501777, -0.140998], [51.501866, -0.141007], [51.501915, -0.140983], [51.501866, -0.141007], [51.501777, -0.140998], [51.501695, -0.140941], [51.501683, -0.140971], [51.501573, -0.141257], [51.501544, -0.141227], [51.50123, -0.14092], [51.50121, -0.140901], [51.501195, -0.140886], [51.501183, -0.140875], [51.501018, -0.140699], [51.501008, -0.140659], [51.500985, -0.140551], [51.500958, -0.140425], [51.500954, -0.140399], [51.500992, -0.140377], [51.50112, -0.14003], [51.501094, -0.140014], [51.500824, -0.139745], [51.50084, -0.139706], [51.500865, -0.139645], [51.50092, -0.139513], [51.500932, -0.139483], [51.500942, -0.139462], [51.500873, -0.139384], [51.500682, -0.139186], [51.500546, -0.139022], [51.500519, -0.138949], [51.500535, -0.138775], [51.500712, -0.138591], [51.50092, -0.138239], [51.501171, -0.137815], [51.5016, -0.136762], [51.501697, -0.136519], [51.501906, -0.135829], [51.502082, -0.135085], [51.502067, -0.135037], [51.502132, -0.134381], [51.502173, -0.133992], [51.502187, -0.133724], [51.502192, -0.133545], [51.502195, -0.13329], [51.502199, -0.132909], [51.502194, -0.132529], [51.502212, -0.132095], [51.502235, -0.131806], [51.502233, -0.131776], [51.50223, -0.131735], [51.502221, -0.131676], [51.502206, -0.131623], [51.502132, -0.131356], [51.502126, -0.131263], [51.502128, -0.131214], [51.502148, -0.131184], [51.502333, -0.13002], [51.502347, -0.12999], [51.502367, -0.129996], [51.502509, -0.129919], [51.502935, -0.129799], [51.503107, -0.129702], [51.50318, -0.129651], [51.503269, -0.129627], [51.503369, -0.129593], [51.5034, -0.129576], [51.503464, -0.12954], [51.503525, -0.129519], [51.503586, -0.129509], [51.503652, -0.129507], [51.503979, -0.129545], [51.504056, -0.129554], [51.504228, -0.129581], [51.50427, -0.129587], [51.504281, -0.129585], [51.504292, -0.129572], [51.504327, -0.129363], [51.504353, -0.129377], [51.504362, -0.129311], [51.50437, -0.12927], [51.504379, -0.129186], [51.504389, -0.129111], [51.504417, -0.129095], [51.504533, -0.129135], [51.50454, -0.129077], [51.504642, -0.128281], [51.50475, -0.127443], [51.504757, -0.127392], [51.504777, -0.127231], [51.504798, -0.127059], [51.504845, -0.126701], [51.504853, -0.126631], [51.504835, -0.126625], [51.504822, -0.126621], [51.504661, -0.126569], [51.504665, -0.126528], [51.504673, -0.126474], [51.504685, -0.126384], [51.504689, -0.126358], [51.504698, -0.126293], [51.504706, -0.126223], [51.504709, -0.126185], [51.504209, -0.126023], [51.5041, -0.126016], [51.503605, -0.125985], [51.503367, -0.125957], [51.503367, -0.125976], [51.503367, -0.12604], [51.503366, -0.126098], [51.503366, -0.126179], [51.503365, -0.126222], [51.503365, -0.126264], [51.503365, -0.126302], [51.503227, -0.126295], [51.503179, -0.126291], [51.503179, -0.126354], [51.50316, -0.126353], [51.50315, -0.126353], [51.503146, -0.126353], [51.503001, -0.126351], [51.502696, -0.126347], [51.502194, -0.12634], [51.502162, -0.126339], [51.502154, -0.126339], [51.502143, -0.126342], [51.502119, -0.126347], [51.502084, -0.126356], [51.502076, -0.126358], [51.502057, -0.126361], [51.501614, -0.126435], [51.501292, -0.126489], [51.50115, -0.126508], [51.501122, -0.126553], [51.501129, -0.12669], [51.501181, -0.127444], [51.50117, -0.127446], [51.501151, -0.127449], [51.501116, -0.127455], [51.5011, -0.127457], [51.501065, -0.127466], [51.501064, -0.127507], [51.501052, -0.127554], [51.501041, -0.127599], [51.501032, -0.127632], [51.50099, -0.127615], [51.500477, -0.127681], [51.500445, -0.127674], [51.500431, -0.127671], [51.500333, -0.127679], [51.500298, -0.127637], [51.500288, -0.127606], [51.500273, -0.127567], [51.500213, -0.127459], [51.500178, -0.127428], [51.500155, -0.127418], [51.500139, -0.127411], [51.500152, -0.127274], [51.500157, -0.127195], [51.500139, -0.127205], [51.499743, -0.127271], [51.499753, -0.127482], [51.499743, -0.127271], [51.500139, -0.127205], [51.500157, -0.127195], [51.500155, -0.127066], [51.500139, -0.126692], [51.500131, -0.12651], [51.500126, -0.126454], [51.5001, -0.126372], [51.500104, -0.126358], [51.500111, -0.126336], [51.500131, -0.12628], [51.500152, -0.126224], [51.500166, -0.12619], [51.500156, -0.126144], [51.500155, -0.126114], [51.500154, -0.126083], [51.500153, -0.126021], [51.50036, -0.126005], [51.500497, -0.125995], [51.50052, -0.125994], [51.500541, -0.125992], [51.500586, -0.125989], [51.500611, -0.125986], [51.500633, -0.125986], [51.500657, -0.125984], [51.500739, -0.125977], [51.500788, -0.125974], [51.500869, -0.12585], [51.500854, -0.125268], [51.500833, -0.125268], [51.500814, -0.124733], [51.500819, -0.124723], [51.500819, -0.124712], [51.500813, -0.124705], [51.500808, -0.124638], [51.500813, -0.124632], [51.500813, -0.124621], [51.500807, -0.124613], [51.500807, -0.124594], [51.500806, -0.124568], [51.500805, -0.124525], [51.500806, -0.124476], [51.500806, -0.124466], [51.500802, -0.124354], [51.500798, -0.12421], [51.500797, -0.124189], [51.500796, -0.124163], [51.500784, -0.123738], [51.500783, -0.12368], [51.500781, -0.123588], [51.5008, -0.123586], [51.500762, -0.122203], [51.500702, -0.120016], [51.500697, -0.11988], [51.500666, -0.119884], [51.500605, -0.119894], [51.500588, -0.119898], [51.500563, -0.119902], [51.500544, -0.119906], [51.500519, -0.119911], [51.5005, -0.119915], [51.500477, -0.119919], [51.500457, -0.119923], [51.50037, -0.11994], [51.500375, -0.12001], [51.500646, -0.119961], [51.500644, -0.119932], [51.500642, -0.119907], [51.500994, -0.119855], [51.501045, -0.119845], [51.501116, -0.119833], [51.50125, -0.119811], [51.50155, -0.119751], [51.50164, -0.119762], [51.501761, -0.119739], [51.50179, -0.119733], [51.501802, -0.119731], [51.502274, -0.119641], [51.502358, -0.119615], [51.502518, -0.119564], [51.502958, -0.119471], [51.503017, -0.119457], [51.503137, -0.119422], [51.503264, -0.119385], [51.503322, -0.119368], [51.503289, -0.119048], [51.503268, -0.118792], [51.503299, -0.118618], [51.503191, -0.117658], [51.503105, -0.117659], [51.503099, -0.117604], [51.503091, -0.117558], [51.503079, -0.117481], [51.503069, -0.117406], [51.503029, -0.117415], [51.503005, -0.117392], [51.502928, -0.117047], [51.502912, -0.116973], [51.502758, -0.116271], [51.502762, -0.116251], [51.502786, -0.116227], [51.50277, -0.11618], [51.502759, -0.11615], [51.502745, -0.116109], [51.502738, -0.116089], [51.502725, -0.116051], [51.50272, -0.116035], [51.502716, -0.116023], [51.503157, -0.115574], [51.503805, -0.114926], [51.504008, -0.114684], [51.504043, -0.114637], [51.504059, -0.114571], [51.504076, -0.114461], [51.504042, -0.114346], [51.504034, -0.114319], [51.504026, -0.114295], [51.504014, -0.114255], [51.504005, -0.114232], [51.503998, -0.114212], [51.503962, -0.114102], [51.503939, -0.114119], [51.503837, -0.114026], [51.503837, -0.113831], [51.503782, -0.113835], [51.503568, -0.113823], [51.503468, -0.113507], [51.503438, -0.113414], [51.503427, -0.113378], [51.503366, -0.113459], [51.50327, -0.113281], [51.503167, -0.113091], [51.50316, -0.113101], [51.50315, -0.113113], [51.503176, -0.113162], [51.502501, -0.114016], [51.502238, -0.114292], [51.50208, -0.114448], [51.502064, -0.114459], [51.501967, -0.114522], [51.501878, -0.114569], [51.50177, -0.114617], [51.501672, -0.114651], [51.501569, -0.114678], [51.501563, -0.114679], [51.501497, -0.114691], [51.501409, -0.114701], [51.501331, -0.114706], [51.5013, -0.114708]];
+</script>
+<script src="../shared/app.js"></script>
+</body>
+</html>
