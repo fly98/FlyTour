@@ -530,7 +530,7 @@
       "zh": "诺丁山"
     },
     "desc": {
-      "it": "Da Portobello Road al Kyoto Garden: la soffitta di Orwell, il mercato, la porta blu del film, la storia del Carnival e un ippodromo finito male. 10 tappe, 3,9 km a piedi.",
+      "it": "Da Notting Hill Gate al Kyoto Garden: Orwell, i giardini segreti, il mercato, la porta blu, il Carnival, il Westway e Notting Dale",
       "en": "From Portobello Road to the Kyoto Garden: Orwell's attic, the market, the film's blue door, the story of Carnival and a racecourse that failed. 10 stops, 3.9 km on foot.",
       "es": "De Portobello Road al Kyoto Garden: el desván de Orwell, el mercado, la puerta azul de la película, la historia del Carnival y un hipódromo fracasado. 10 paradas, 3,9 km a pie.",
       "fr": "De Portobello Road au Kyoto Garden : la mansarde d'Orwell, le marché, la porte bleue du film, l'histoire du Carnival et un hippodrome raté. 10 étapes, 3,9 km à pied.",
@@ -538,11 +538,11 @@
       "pt": "Da Portobello Road ao Kyoto Garden: o sótão de Orwell, o mercado, a porta azul do filme, a história do Carnival e um hipódromo falhado. 10 paragens, 3,9 km a pé.",
       "zh": "从波多贝罗路到京都花园:奥威尔的阁楼、集市、电影里的蓝门、嘉年华的由来和一座失败的赛马场。10站,步行3.9公里。"
     },
-    "duration": "~2h (audio ~13 min)",
-    "distance": "3,9 km (lineare)",
-    "stops": 10,
-    "lat": 51.51132,
-    "lon": -0.19862,
+    "duration": "~3h (audio ~25 min)",
+    "distance": "6,5 km (lineare)",
+    "stops": 15,
+    "lat": 51.5094,
+    "lon": -0.1964,
     "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Portobello%20Road%2C%20Notting%20Hill.jpg?width=700",
     "url": "https://fly98.github.io/FlyTour/nottinghill/index.html"
   }
