@@ -716,17 +716,17 @@
       "zh": "Ostiense e Gazometro"
     },
     "desc": {
-      "it": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
-      "en": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
-      "es": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
-      "fr": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
-      "de": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
-      "pt": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
-      "zh": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio)."
+      "it": "Anello dal Gazometro: Stazione Ostiense, Porta San Paolo e Piramide, Cimitero Acattolico, Monte Testaccio, Centrale Montemartini, e ritorno per le luci di Art is Light.",
+      "en": "Anello dal Gazometro: Stazione Ostiense, Porta San Paolo e Piramide, Cimitero Acattolico, Monte Testaccio, Centrale Montemartini, e ritorno per le luci di Art is Light.",
+      "es": "Anello dal Gazometro: Stazione Ostiense, Porta San Paolo e Piramide, Cimitero Acattolico, Monte Testaccio, Centrale Montemartini, e ritorno per le luci di Art is Light.",
+      "fr": "Anello dal Gazometro: Stazione Ostiense, Porta San Paolo e Piramide, Cimitero Acattolico, Monte Testaccio, Centrale Montemartini, e ritorno per le luci di Art is Light.",
+      "de": "Anello dal Gazometro: Stazione Ostiense, Porta San Paolo e Piramide, Cimitero Acattolico, Monte Testaccio, Centrale Montemartini, e ritorno per le luci di Art is Light.",
+      "pt": "Anello dal Gazometro: Stazione Ostiense, Porta San Paolo e Piramide, Cimitero Acattolico, Monte Testaccio, Centrale Montemartini, e ritorno per le luci di Art is Light.",
+      "zh": "Anello dal Gazometro: Stazione Ostiense, Porta San Paolo e Piramide, Cimitero Acattolico, Monte Testaccio, Centrale Montemartini, e ritorno per le luci di Art is Light."
     },
-    "duration": "~1h30 (audio ~5 min)",
-    "distance": "3,2 km (ad anello)",
-    "stops": 5,
+    "duration": "~2h30 (audio ~11 min)",
+    "distance": "4,3 km (ad anello)",
+    "stops": 7,
     "lat": 41.87,
     "lon": 12.479,
     "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Roma_Gazometro_Ostiense.jpg?width=700",
