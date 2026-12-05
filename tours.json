@@ -700,5 +700,36 @@
     "lon": -0.109,
     "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Oxo_Tower_London_June_2016_001.jpg?width=700",
     "url": "https://fly98.github.io/FlyTour/thames/index.html"
+  },
+  {
+    "slug": "ostiense",
+    "country": "Regno Unito",
+    "city": "Londra",
+    "audience": "personal",
+    "title": {
+      "it": "Ostiense e Gazometro",
+      "en": "Ostiense e Gazometro",
+      "es": "Ostiense e Gazometro",
+      "fr": "Ostiense e Gazometro",
+      "de": "Ostiense e Gazometro",
+      "pt": "Ostiense e Gazometro",
+      "zh": "Ostiense e Gazometro"
+    },
+    "desc": {
+      "it": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
+      "en": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
+      "es": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
+      "fr": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
+      "de": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
+      "pt": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
+      "zh": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio)."
+    },
+    "duration": "~2h (audio ~5 min)",
+    "distance": "2,4 km (lineare)",
+    "stops": 4,
+    "lat": 41.87,
+    "lon": 12.479,
+    "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Roma_Gazometro_Ostiense.jpg?width=700",
+    "url": "https://fly98.github.io/FlyTour/ostiense/index.html"
   }
 ]
