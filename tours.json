@@ -716,17 +716,17 @@
       "zh": "Ostiense e Gazometro"
     },
     "desc": {
-      "it": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
-      "en": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
-      "es": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
-      "fr": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
-      "de": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
-      "pt": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio).",
-      "zh": "Dalla Piramide al Gazometro: Cimitero Acattolico, Centrale Montemartini e le luci di Art is Light (fino al 9 gennaio)."
+      "it": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
+      "en": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
+      "es": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
+      "fr": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
+      "de": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
+      "pt": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio).",
+      "zh": "Anello dal Gazometro: Piramide, Cimitero Acattolico, Centrale Montemartini, e ritorno per le luci di Art is Light (fino al 9 gennaio)."
     },
-    "duration": "~2h (audio ~5 min)",
-    "distance": "2,4 km (lineare)",
-    "stops": 4,
+    "duration": "~1h30 (audio ~5 min)",
+    "distance": "3,2 km (ad anello)",
+    "stops": 5,
     "lat": 41.87,
     "lon": 12.479,
     "cover": "https://commons.wikimedia.org/wiki/Special:FilePath/Roma_Gazometro_Ostiense.jpg?width=700",

@@ -18,7 +18,7 @@
 <div class="wrap">
   <header>
     <a href="../index.html" class="back-link">← Tutti i percorsi</a>
-    <div class="eyebrow">Passeggiata narrata · ~2h · 2,4 km, lineare, a piedi</div>
+    <div class="eyebrow">Passeggiata narrata · ~2h · 3,2 km, ad anello, a piedi</div>
     <h1>Ostiense e Gazometro</h1>
     <p class="subtitle">Il primo rione di Roma: la Suburra, torri medievali, il Marchese del Grillo, i ragazzi di via Panisperna e chiese di milleseicento anni. Cammina, e ti racconto io.</p>
   </header>
@@ -119,11 +119,27 @@
 
 <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
 <script>
-// ---- Dati tappe: Ostiense e Gazometro, Roma (4 tappe, lineare, a piedi, solo italiano) ----
+// ---- Dati tappe: Ostiense e Gazometro, Roma (5 tappe, ad anello, a piedi, solo italiano) ----
 
 const STOPS = [
   {
     id: 1, ready: true,
+    name: "Il Gazometro — il colosso di ferro",
+    desc: "Il gasometro del 1937, partenza e arrivo del giro",
+    lat: 41.8702, lon: 12.4796,
+    audio: "audio/tappa4.mp3",
+    photos: [
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Roma_Gazometro_Ostiense.jpg?width=1024",
+        caption: "Il Gazometro", credit: "Wikimedia Commons" }
+    ],
+    fullText: `Buon pomeriggio. Questo è un giro ad anello: parti e finisci qui, al Gazometro, così lasci lo scooter e a fine giro ti ritrovi alle luci. Sono circa tre chilometri, un'ora e mezza con le soste. Prima di partire, guarda il colosso: fu costruito tra il millenovecentotrentacinque e il millenovecentotrentasette ed entrò in funzione il tredici luglio del millenovecentotrentasette. È alto circa novanta metri, con un diametro di sessanta, e poteva contenere fino a duecentomila metri cubi di gas, ottenuto dal carbone, per le case, i negozi e l'illuminazione di Roma. All'epoca era il più capiente d'Europa.<br><br>
+Lo chiamano a telescopio, perché dentro aveva un enorme cilindro che saliva e scendeva, mostrando quanto gas conteneva. Ora ti mando a nord, per circa settecento metri, verso un monumento che non ti aspetti in mezzo a Roma. Controlla gli orari: il cimitero chiude alle cinque.`,
+    deepen: [
+      { type: "link", title: "Gazometro Ostiense — Wikipedia", url: "https://it.wikipedia.org/wiki/Gasometro_(Roma)" }
+    ]
+  },
+  {
+    id: 2, ready: true,
     name: "Piramide di Caio Cestio — una tomba costruita in 330 giorni",
     desc: "Il monumento egizio incastonato nelle Mura Aureliane",
     lat: 41.8764, lon: 12.4809,
@@ -132,7 +148,7 @@ const STOPS = [
       { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Piramide_Cestia.jpg?width=1024",
         caption: "La Piramide Cestia", credit: "Wikimedia Commons" }
     ],
-    fullText: `Buon pomeriggio. Questo giro parte alla fermata Piramide della metro B e arriva al Gazometro quando fa buio, giusto in tempo per le luci di Art is Light. Sono circa due chilometri e mezzo, con due soste dentro luoghi chiusi: il Cimitero Acattolico, che chiude alle cinque, e la Centrale Montemartini, che chiude alle sette. Se parti verso le tre, ci arrivi con calma.<br><br>
+    fullText: `Eccoti alla Piramide, vicino alla fermata della metro B.<br><br>
 Davanti a te hai una piramide vera, nel mezzo di Roma. È la tomba di Gaio Cestio Epulone, un magistrato che apparteneva a un collegio religioso incaricato dei banchetti pubblici. Fu costruita tra il diciotto e il dodici avanti Cristo, è alta trentasei metri e quaranta, con una base quadrata di circa trenta metri di lato.<br><br>
 E la storia più bella è questa: fu costruita in appena trecentotrenta giorni, perché Cestio, nel testamento, aveva imposto agli eredi di finire il sepolcro entro quel termine, pena la perdita dell'eredità. Nel terzo secolo la piramide fu incorporata nelle Mura Aureliane e diventò un bastione: per questo la vedi infilata nelle mura. Ora cammina per circa trecento metri: ai suoi piedi c'è uno dei posti più romantici di Roma.`,
     deepen: [
@@ -140,7 +156,7 @@ E la storia più bella è questa: fu costruita in appena trecentotrenta giorni, 
     ]
   },
   {
-    id: 2, ready: true,
+    id: 3, ready: true,
     name: "Cimitero Acattolico — i poeti Keats e Shelley",
     desc: "Il cimitero degli inglesi, degli artisti e dei poeti",
     lat: 41.87633, lon: 12.47914,
@@ -151,13 +167,13 @@ E la storia più bella è questa: fu costruita in appena trecentotrenta giorni, 
     ],
     fullText: `Siamo all'ingresso del Cimitero Acattolico, in via Caio Cestio. Lo chiamano anche il cimitero degli inglesi, o degli artisti e dei poeti. L'orario indicato è dal lunedì al sabato, dalle nove alle cinque, ma controlla sul sito ufficiale: se oggi è aperto, entrare è il modo migliore per sentire il silenzio di Roma.<br><br>
 Il più antico sepolto che conosciamo è un medico scozzese, un certo dottor Arthur, nel millesettecentosedici. Qui riposano i poeti inglesi John Keats, morto nel milleottocentoventuno, e Percy Bysshe Shelley, morto nel milleottocentoventidue. Quando Shelley morì in un naufragio, aveva in tasca una raccolta di versi di Keats. Shelley scrisse di questo luogo che potrebbe far innamorare della morte, pensando di essere sepolti in un posto così dolce.<br><br>
-Tra le tombe c'è anche quella di Antonio Gramsci, e quelle dello scrittore Carlo Emilio Gadda e del poeta americano Gregory Corso. Dicono che sia il cimitero con la più alta densità di tombe famose del mondo. Se la visita è troppo lunga o il cimitero è chiuso, non preoccuparti: guardalo dal muro e prosegui. Ora scendi verso via Ostiense: sono circa un chilometro e mezzo fino a un grande edificio in mattoni.`,
+Tra le tombe c'è anche quella di Antonio Gramsci, e quelle dello scrittore Carlo Emilio Gadda e del poeta americano Gregory Corso. Dicono che sia il cimitero con la più alta densità di tombe famose del mondo. Se la visita è troppo lunga o il cimitero è chiuso, non preoccuparti: guardalo dal muro e prosegui. Ora torna verso sud, lungo via Ostiense: sono circa un chilometro e mezzo fino a un grande edificio in mattoni.`,
     deepen: [
       { type: "link", title: "Cimitero Acattolico — Wikipedia", url: "https://it.wikipedia.org/wiki/Cimitero_acattolico_di_Roma" }
     ]
   },
   {
-    id: 3, ready: true,
+    id: 4, ready: true,
     name: "Centrale Montemartini — dove le statue incontrano le turbine",
     desc: "La prima centrale elettrica pubblica di Roma, oggi museo",
     lat: 41.86655, lon: 12.47801,
@@ -168,32 +184,31 @@ Tra le tombe c'è anche quella di Antonio Gramsci, e quelle dello scrittore Carl
     ],
     fullText: `Questa è la Centrale Montemartini, al numero centosei di via Ostiense. Fu fondata nel millenovecentonove e inaugurata nel millenovecentododici: la prima centrale pubblica per produrre elettricità a Roma. Di fronte a te, dall'altra parte della strada, c'è il complesso degli ex Mercati Generali, degli anni dieci del Novecento.<br><br>
 Dal millenovecentonovantasette è il secondo polo dei Musei Capitolini. Nacque come soluzione temporanea: servivano spazi mentre si ristrutturavano i musei in Campidoglio, e centinaia di sculture antiche furono portate qui. Il risultato è che statue e mosaici romani stanno tra caldaie e motori diesel: archeologia classica e archeologia industriale insieme. È una delle visite più insolite di Roma.<br><br>
-È aperto dal martedì alla domenica, dalle nove alle diciannove, con ultimo ingresso un'ora prima; il biglietto intero è circa undici euro, ma controlla. Se hai tempo, un'ora basta. Poi continua a nord per circa seicentocinquanta metri: il Gazometro è già lì, e si vede da lontano.`,
+È aperto dal martedì alla domenica, dalle nove alle diciannove, con ultimo ingresso un'ora prima; il biglietto intero è circa undici euro, ma controlla. Se hai tempo, un'ora basta. Poi torna al Gazometro: sono circa seicentocinquanta metri.`,
     deepen: [
       { type: "link", title: "Centrale Montemartini — Wikipedia", url: "https://it.wikipedia.org/wiki/Centrale_Montemartini" }
     ]
   },
   {
-    id: 4, ready: true,
-    name: "Il Gazometro — e le luci di Art is Light",
-    desc: "Il colosso di ferro del 1937 che si accende di arte",
+    id: 5, ready: true,
+    name: "Di nuovo al Gazometro — Art is Light",
+    desc: "L'arrivo, con le luci",
     lat: 41.8705, lon: 12.4783,
-    audio: "audio/tappa4.mp3",
+    audio: "audio/tappa5.mp3",
     photos: [
-      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Roma_Gazometro_Ostiense.jpg?width=1024",
+      { time: 0.0, url: "https://commons.wikimedia.org/wiki/Special:FilePath/Gazometro_via_Ostiense_(Rome).JPG?width=1024",
         caption: "Il Gazometro", credit: "Wikimedia Commons" }
     ],
-    fullText: `Eccolo, il Gazometro, il colosso di ferro dell'Ostiense. Fu costruito tra il millenovecentotrentacinque e il millenovecentotrentasette ed entrò in funzione il tredici luglio del millenovecentotrentasette. È alto circa novanta metri, con un diametro di sessanta. Poteva contenere fino a duecentomila metri cubi di gas, ottenuto dalla distillazione del carbone, e serviva ad alimentare le case, i negozi e l'illuminazione di Roma. All'epoca era il più capiente d'Europa. Lo chiamano a telescopio, perché dentro aveva un enorme cilindro che saliva e scendeva, mostrando quanto gas conteneva.<br><br>
-Una bella ironia: il gas che per decenni serviva a fare luce, oggi torna a illuminarsi per l'arte. Fino al nove gennaio il Gazometro ospita Art is Light, con oltre sessanta opere di una ventina di artisti su circa ottantamila metri quadrati. Il cuore è il Luxometro di Angelo Bonello, che torna a vent'anni dalla prima volta, nel duemilasei. C'è anche una pista di pattinaggio sul ghiaccio ispirata al Terzo Paradiso di Michelangelo Pistoletto.<br><br>
-Gli orari serali e i prezzi del biglietto li trovi sul sito ufficiale, artislight.com. Il consiglio: arriva quando il cielo è già scuro, e fai un giro intero intorno prima di entrare. Se ti avanza energia, a circa quattrocento metri a ovest c'è il Ponte di Ferro, il Ponte dell'Industria, del milleottocentosessantatré: nel duemilaventuno ebbe un grave incendio, ed è stato riaperto nel marzo del duemilaventicinque. Qui finisce la passeggiata. Buona serata, e grazie per aver ascoltato.`,
+    fullText: `Eccoti tornato al Gazometro, all'ingresso di via del Commercio. Una bella ironia: il gas che per decenni serviva a fare luce, oggi torna a illuminarsi per l'arte. Fino al nove gennaio ospita Art is Light, con oltre sessanta opere di una ventina di artisti su circa ottantamila metri quadrati.<br><br>
+Il cuore è il Luxometro di Angelo Bonello, che torna a vent'anni dalla prima volta, nel duemilasei. C'è anche una pista di pattinaggio sul ghiaccio ispirata al Terzo Paradiso di Michelangelo Pistoletto. Gli orari serali e i prezzi del biglietto li trovi sul sito ufficiale, artislight.com. Se ti avanza energia, a circa quattrocento metri a ovest c'è il Ponte di Ferro, del milleottocentosessantatré: nel duemilaventuno ebbe un grave incendio, ed è stato riaperto nel marzo del duemilaventicinque. Buona serata, e grazie per aver ascoltato.`,
     deepen: [
-      { type: "link", title: "Gazometro Ostiense — Wikipedia", url: "https://it.wikipedia.org/wiki/Gasometro_(Roma)" }
+      { type: "link", title: "Art is Light — sito ufficiale", url: "https://artislight.com/" }
     ]
   }
 ];
 
 // Percorso pedonale reale (OpenStreetMap, a piedi) — [lat, lon]
-const ROUTE_COORDS = [[41.876335, 12.481071], [41.876369, 12.481095], [41.876485, 12.481154], [41.876503, 12.481154], [41.876526, 12.481139], [41.876567, 12.481078], [41.876651, 12.480961], [41.876715, 12.480874], [41.876733, 12.480854], [41.876744, 12.480842], [41.876756, 12.480831], [41.876771, 12.480823], [41.876783, 12.480818], [41.876796, 12.480813], [41.876811, 12.48081], [41.87685, 12.480804], [41.876872, 12.480806], [41.876901, 12.480806], [41.876926, 12.480798], [41.876945, 12.480788], [41.876964, 12.480774], [41.876985, 12.480752], [41.877019, 12.480711], [41.877176, 12.480497], [41.87721, 12.480455], [41.877246, 12.480407], [41.877271, 12.480391], [41.877106, 12.480235], [41.877083, 12.480212], [41.877069, 12.480197], [41.877029, 12.480129], [41.876977, 12.48004], [41.876948, 12.479994], [41.876907, 12.479943], [41.876868, 12.479895], [41.876618, 12.479605], [41.876611, 12.479596], [41.876607, 12.479588], [41.876537, 12.479449], [41.876495, 12.479491], [41.876446, 12.479408], [41.8764, 12.479295], [41.876341, 12.479133], [41.876204, 12.478759], [41.87565, 12.477325], [41.875618, 12.477345], [41.875596, 12.477361], [41.875006, 12.477801], [41.874913, 12.477928], [41.874883, 12.477955], [41.874876, 12.477961], [41.874822, 12.478008], [41.87476, 12.478064], [41.874738, 12.478074], [41.874738, 12.478099], [41.874745, 12.478148], [41.874754, 12.478206], [41.874759, 12.478243], [41.874618, 12.478369], [41.874612, 12.478403], [41.874607, 12.4784], [41.874564, 12.478393], [41.874521, 12.478385], [41.874505, 12.478383], [41.874513, 12.478295], [41.874382, 12.478081], [41.874362, 12.478079], [41.874131, 12.478167], [41.874078, 12.478187], [41.87345, 12.478422], [41.873437, 12.47842], [41.873433, 12.478422], [41.873389, 12.478437], [41.873347, 12.478451], [41.873333, 12.478457], [41.873242, 12.478494], [41.872929, 12.478622], [41.872876, 12.478618], [41.872858, 12.478638], [41.872466, 12.478799], [41.872461, 12.478802], [41.87246, 12.478808], [41.872449, 12.478812], [41.872385, 12.478834], [41.87232, 12.478855], [41.872306, 12.478856], [41.872306, 12.478866], [41.871975, 12.478998], [41.87197, 12.479009], [41.871971, 12.47905], [41.871949, 12.479054], [41.871931, 12.479057], [41.871911, 12.479061], [41.871886, 12.479066], [41.871872, 12.479054], [41.87186, 12.479049], [41.871847, 12.479049], [41.871674, 12.479122], [41.87166, 12.479117], [41.871606, 12.479141], [41.870695, 12.479505], [41.870674, 12.479676], [41.87067, 12.479707], [41.870665, 12.479767], [41.870653, 12.479882], [41.87064, 12.480023], [41.870634, 12.480082], [41.870633, 12.4801], [41.870617, 12.480097], [41.870554, 12.480087], [41.870495, 12.480079], [41.870481, 12.480077], [41.870478, 12.480073], [41.87047, 12.480065], [41.87046, 12.480059], [41.869982, 12.479985], [41.869895, 12.479933], [41.869561, 12.479885], [41.869432, 12.479863], [41.868178, 12.479652], [41.86806, 12.479651], [41.868042, 12.479656], [41.86803, 12.479662], [41.868, 12.479686], [41.867984, 12.479701], [41.867968, 12.479718], [41.86795, 12.479739], [41.867937, 12.479759], [41.867932, 12.479767], [41.867923, 12.479757], [41.867899, 12.479734], [41.867878, 12.479715], [41.867875, 12.479711], [41.867849, 12.479695], [41.867858, 12.479685], [41.8679, 12.479656], [41.867902, 12.479641], [41.867907, 12.479575], [41.86792, 12.479432], [41.867931, 12.4793], [41.867836, 12.479285], [41.867759, 12.479273], [41.867674, 12.479259], [41.867472, 12.479223], [41.867013, 12.479153], [41.86702, 12.479087], [41.867027, 12.47901], [41.867071, 12.478571], [41.867123, 12.478045], [41.867037, 12.477666], [41.866597, 12.477579], [41.867037, 12.477666], [41.867123, 12.478045], [41.867071, 12.478571], [41.867027, 12.47901], [41.86702, 12.479087], [41.867013, 12.479153], [41.867472, 12.479223], [41.867674, 12.479259], [41.867759, 12.479273], [41.867836, 12.479285], [41.867931, 12.4793], [41.868571, 12.479404], [41.869135, 12.479495], [41.869973, 12.479634], [41.870066, 12.479601], [41.870303, 12.479518], [41.870295, 12.479493], [41.870281, 12.47944], [41.870328, 12.479418], [41.870351, 12.47924], [41.87036, 12.479169], [41.870472, 12.478294]];
+const ROUTE_COORDS = [[41.870192, 12.479557], [41.870303, 12.479518], [41.870312, 12.479545], [41.870321, 12.479567], [41.870372, 12.47955], [41.870424, 12.479624], [41.870506, 12.479638], [41.870502, 12.479664], [41.870516, 12.479667], [41.87052, 12.479668], [41.870576, 12.479676], [41.870649, 12.479686], [41.870674, 12.479676], [41.871596, 12.479818], [41.871909, 12.479867], [41.871942, 12.479863], [41.871948, 12.479865], [41.871981, 12.479879], [41.872015, 12.479894], [41.872021, 12.479895], [41.872304, 12.479945], [41.872322, 12.479948], [41.872387, 12.479958], [41.872451, 12.479969], [41.872468, 12.479972], [41.872483, 12.479976], [41.872992, 12.480055], [41.873269, 12.480074], [41.873377, 12.480079], [41.873385, 12.480087], [41.873425, 12.480095], [41.873471, 12.480103], [41.873479, 12.480105], [41.873527, 12.480114], [41.874324, 12.480252], [41.87433, 12.480204], [41.874338, 12.480206], [41.87435, 12.480208], [41.874385, 12.480212], [41.874426, 12.48022], [41.874434, 12.480222], [41.87443, 12.480267], [41.875018, 12.480386], [41.875025, 12.48032], [41.875036, 12.480322], [41.875076, 12.48033], [41.875116, 12.480339], [41.875124, 12.48034], [41.87512, 12.480386], [41.875138, 12.480403], [41.875693, 12.48049], [41.875704, 12.480481], [41.875714, 12.480484], [41.87578, 12.480503], [41.875827, 12.48052], [41.876028, 12.480735], [41.876063, 12.480735], [41.876067, 12.480733], [41.876094, 12.480716], [41.876127, 12.480694], [41.876136, 12.480689], [41.876177, 12.480819], [41.876195, 12.480844], [41.876219, 12.480919], [41.876241, 12.480978], [41.876251, 12.480998], [41.87626, 12.481014], [41.876269, 12.481026], [41.876335, 12.481071], [41.876369, 12.481095], [41.876485, 12.481154], [41.876503, 12.481154], [41.876526, 12.481139], [41.876567, 12.481078], [41.876651, 12.480961], [41.876715, 12.480874], [41.876733, 12.480854], [41.876744, 12.480842], [41.876756, 12.480831], [41.876771, 12.480823], [41.876783, 12.480818], [41.876796, 12.480813], [41.876811, 12.48081], [41.87685, 12.480804], [41.876872, 12.480806], [41.876901, 12.480806], [41.876926, 12.480798], [41.876945, 12.480788], [41.876964, 12.480774], [41.876985, 12.480752], [41.877019, 12.480711], [41.877176, 12.480497], [41.87721, 12.480455], [41.877246, 12.480407], [41.877271, 12.480391], [41.877106, 12.480235], [41.877083, 12.480212], [41.877069, 12.480197], [41.877029, 12.480129], [41.876977, 12.48004], [41.876948, 12.479994], [41.876907, 12.479943], [41.876868, 12.479895], [41.876618, 12.479605], [41.876611, 12.479596], [41.876607, 12.479588], [41.876537, 12.479449], [41.876495, 12.479491], [41.876446, 12.479408], [41.8764, 12.479295], [41.876341, 12.479133], [41.876204, 12.478759], [41.87565, 12.477325], [41.875618, 12.477345], [41.875596, 12.477361], [41.875006, 12.477801], [41.874913, 12.477928], [41.874883, 12.477955], [41.874876, 12.477961], [41.874822, 12.478008], [41.87476, 12.478064], [41.874738, 12.478074], [41.874738, 12.478099], [41.874745, 12.478148], [41.874754, 12.478206], [41.874759, 12.478243], [41.874618, 12.478369], [41.874612, 12.478403], [41.874607, 12.4784], [41.874564, 12.478393], [41.874521, 12.478385], [41.874505, 12.478383], [41.874513, 12.478295], [41.874382, 12.478081], [41.874362, 12.478079], [41.874131, 12.478167], [41.874078, 12.478187], [41.87345, 12.478422], [41.873437, 12.47842], [41.873433, 12.478422], [41.873389, 12.478437], [41.873347, 12.478451], [41.873333, 12.478457], [41.873242, 12.478494], [41.872929, 12.478622], [41.872876, 12.478618], [41.872858, 12.478638], [41.872466, 12.478799], [41.872461, 12.478802], [41.87246, 12.478808], [41.872449, 12.478812], [41.872385, 12.478834], [41.87232, 12.478855], [41.872306, 12.478856], [41.872306, 12.478866], [41.871975, 12.478998], [41.87197, 12.479009], [41.871971, 12.47905], [41.871949, 12.479054], [41.871931, 12.479057], [41.871911, 12.479061], [41.871886, 12.479066], [41.871872, 12.479054], [41.87186, 12.479049], [41.871847, 12.479049], [41.871674, 12.479122], [41.87166, 12.479117], [41.871606, 12.479141], [41.870695, 12.479505], [41.870674, 12.479676], [41.87067, 12.479707], [41.870665, 12.479767], [41.870653, 12.479882], [41.87064, 12.480023], [41.870634, 12.480082], [41.870633, 12.4801], [41.870617, 12.480097], [41.870554, 12.480087], [41.870495, 12.480079], [41.870481, 12.480077], [41.870478, 12.480073], [41.87047, 12.480065], [41.87046, 12.480059], [41.869982, 12.479985], [41.869895, 12.479933], [41.869561, 12.479885], [41.869432, 12.479863], [41.868178, 12.479652], [41.86806, 12.479651], [41.868042, 12.479656], [41.86803, 12.479662], [41.868, 12.479686], [41.867984, 12.479701], [41.867968, 12.479718], [41.86795, 12.479739], [41.867937, 12.479759], [41.867932, 12.479767], [41.867923, 12.479757], [41.867899, 12.479734], [41.867878, 12.479715], [41.867875, 12.479711], [41.867849, 12.479695], [41.867858, 12.479685], [41.8679, 12.479656], [41.867902, 12.479641], [41.867907, 12.479575], [41.86792, 12.479432], [41.867931, 12.4793], [41.867836, 12.479285], [41.867759, 12.479273], [41.867674, 12.479259], [41.867472, 12.479223], [41.867013, 12.479153], [41.86702, 12.479087], [41.867027, 12.47901], [41.867071, 12.478571], [41.867123, 12.478045], [41.867037, 12.477666], [41.866597, 12.477579], [41.867037, 12.477666], [41.867123, 12.478045], [41.867071, 12.478571], [41.867027, 12.47901], [41.86702, 12.479087], [41.867013, 12.479153], [41.867472, 12.479223], [41.867674, 12.479259], [41.867759, 12.479273], [41.867836, 12.479285], [41.867931, 12.4793], [41.868571, 12.479404], [41.869135, 12.479495], [41.869973, 12.479634], [41.870066, 12.479601], [41.870303, 12.479518], [41.870295, 12.479493], [41.870281, 12.47944], [41.870328, 12.479418], [41.870351, 12.47924], [41.87036, 12.479169], [41.870472, 12.478294]];
 </script>
 <script src="../shared/app.js"></script>
 </body>
